@@ -87,7 +87,7 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
   <button id="add" class="pri">+ Area</button>
 </header>
 <main id="app"><p class="empty">Loading forecasts…</p></main>
-<footer class="small" id="foot">Forecast data: Open-Meteo. Legal light is sunrise/sunset ± the minutes set for each area (Michigan and Montana: 30). Always confirm with the current DNR / FWP regulations and official tables.</footer>
+<footer class="small" id="foot">Forecast data: Open-Meteo. Legal light uses the 2026-27 Michigan DNR deer table and Montana FWP Zone 4 table for areas with a zone set; anything marked estimate is calculated. Some seasons differ: Montana migratory bird hunting ends at sunset. Always confirm with the current DNR / FWP regulations.</footer>
 
 <dialog id="dlg">
   <form id="addform" method="dialog">
@@ -109,6 +109,9 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
     <h2>Edit area</h2>
     <label for="ename">Name</label>
     <input id="ename" autocomplete="off">
+    <label for="ezone">Official legal light zone</label>
+    <select id="ezone"></select>
+    <p class="small" style="margin:6px 0 0">Find a Michigan zone on the <a href="https://www.michigan.gov/dnr/managing-resources/laws/regulations/deer" target="_blank" rel="noopener" style="color:inherit">DNR hunting hours map</a>. Montana Zone 4 is the eastern counties, including Powder River.</p>
     <label for="ebefore">Legal light starts (minutes before sunrise)</label>
     <input id="ebefore" type="number" inputmode="numeric" min="0" max="90">
     <label for="eafter">Legal light ends (minutes after sunset)</label>
@@ -125,19 +128,48 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 
 <script>
 {
-const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v1';
+const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v2';
 const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
 const SEED = [
-  { id:'dorr', name:'Dorr, MI', lat:42.7256, lon:-85.7206, st:'MI', before:30, after:30 },
-  { id:'mikado', name:'Mikado, MI', lat:44.5822, lon:-83.4211, st:'MI', before:30, after:30 },
-  { id:'broadus', name:'Broadus, MT', lat:45.4436, lon:-105.4103, st:'MT', before:30, after:30 }
+  { id:'dorr', name:'Dorr, MI', lat:42.7256, lon:-85.7206, st:'MI', zone:'MI_C', before:30, after:30 },
+  { id:'mikado', name:'Mikado, MI', lat:44.5822, lon:-83.4211, st:'MI', zone:'MI_A', before:30, after:30 },
+  { id:'broadus', name:'Broadus, MT', lat:45.4436, lon:-105.4103, st:'MT', zone:'MT_4', before:30, after:30 }
 ];
+// Official state tables, 2026-27 season. Each month: [first day, 'a.m.-p.m. ...'] in local clock time.
+// MI_A: Michigan DNR 2026 deer summary, Zone A legal hours (the half hour is already included).
+// MT_4: Montana FWP 2026 upland game bird booklet p. 11, Zone 4 sunrise-sunset (half hour not included).
+// Replace these when the next season's tables come out; dates outside them fall back to an estimate.
+const TABLES = {
+  MI_A: {
+    '2026-09': [12, '6:39-8:17 6:40-8:15 6:41-8:13 6:42-8:12 6:43-8:10 6:44-8:08 6:45-8:06 6:46-8:05 6:48-8:03 6:49-8:01 6:50-7:59 6:51-7:58 6:52-7:56 6:53-7:54 6:54-7:52 6:55-7:50 6:56-7:49 6:57-7:47 6:58-7:45'],
+    '2026-10': [1, '6:59-7:44 7:00-7:42 7:02-7:40 7:03-7:38 7:04-7:37 7:05-7:35 7:06-7:33 7:07-7:32 7:08-7:30 7:09-7:28 7:11-7:27 7:12-7:25 7:13-7:23 7:14-7:22 7:15-7:20 7:16-7:18 7:17-7:17 7:19-7:15 7:20-7:14 7:21-7:12 7:22-7:11 7:23-7:09 7:25-7:08 7:26-7:06 7:27-7:05 7:28-7:03 7:29-7:02 7:31-7:01 7:32-6:59 7:33-6:58 7:34-6:57'],
+    '2026-11': [1, '6:36-5:55 6:37-5:54 6:38-5:53 6:39-5:52 6:41-5:50 6:42-5:49 6:43-5:48 6:44-5:47 6:46-5:46 6:47-5:45 6:48-5:44 6:49-5:43 6:51-5:42 6:52-5:41 6:53-5:40 6:54-5:39 6:55-5:38 6:57-5:38 6:58-5:37 6:59-5:36 7:00-5:35 7:02-5:35 7:03-5:34 7:04-5:34 7:05-5:33 7:06-5:33 7:07-5:32 7:08-5:32 7:10-5:31 7:11-5:31'],
+    '2026-12': [1, '7:12-5:31 7:13-5:30 7:14-5:30 7:15-5:30 7:16-5:30 7:17-5:30 7:18-5:30 7:19-5:30 7:20-5:30 7:20-5:30 7:21-5:30 7:22-5:30 7:23-5:30 7:24-5:30 7:24-5:30 7:25-5:31 7:26-5:31 7:26-5:31 7:27-5:32 7:27-5:32 7:28-5:33 7:28-5:33 7:29-5:34 7:29-5:34 7:30-5:35 7:30-5:36 7:30-5:36 7:31-5:37 7:31-5:38 7:31-5:39 7:31-5:39'],
+    '2027-01': [1, '7:31-5:40 7:31-5:41 7:31-5:42 7:31-5:43 7:31-5:44 7:31-5:45 7:31-5:46 7:31-5:47 7:31-5:48 7:31-5:49 7:30-5:50 7:30-5:51 7:30-5:52 7:29-5:54 7:29-5:55 7:28-5:56 7:28-5:57 7:27-5:58 7:27-6:00 7:26-6:01 7:25-6:02 7:25-6:03 7:24-6:05 7:23-6:06 7:22-6:07 7:21-6:08 7:21-6:10 7:20-6:11 7:19-6:12 7:18-6:14 7:17-6:15']
+  },
+  MT_4: {
+    '2026-09': [1, '6:24-7:42 6:25-7:40 6:26-7:38 6:28-7:36 6:29-7:34 6:30-7:32 6:31-7:30 6:33-7:28 6:34-7:26 6:35-7:24 6:36-7:22 6:38-7:20 6:39-7:18 6:40-7:16 6:42-7:14 6:43-7:13 6:44-7:11 6:45-7:09 6:47-7:07 6:48-7:05 6:49-7:03 6:50-7:01 6:52-6:59 6:53-6:57 6:54-6:55 6:56-6:53 6:57-6:51 6:58-6:49 6:59-6:47 7:01-6:45'],
+    '2026-10': [1, '7:02-6:43 7:03-6:41 7:05-6:39 7:06-6:37 7:07-6:35 7:09-6:33 7:10-6:31 7:11-6:29 7:13-6:28 7:14-6:26 7:15-6:24 7:17-6:22 7:18-6:20 7:20-6:18 7:21-6:16 7:22-6:15 7:24-6:13 7:25-6:11 7:26-6:09 7:28-6:08 7:29-6:06 7:31-6:04 7:32-6:02 7:34-6:01 7:35-5:59 7:36-5:57 7:38-5:56 7:39-5:54 7:41-5:53 7:42-5:51 7:44-5:50'],
+    '2026-11': [1, '6:45-4:48 6:46-4:47 6:48-4:45 6:49-4:44 6:51-4:42 6:52-4:41 6:54-4:40 6:55-4:38 6:57-4:37 6:58-4:36 6:59-4:35 7:01-4:34 7:02-4:32 7:04-4:31 7:05-4:30 7:07-4:29 7:08-4:28 7:09-4:27 7:11-4:26 7:12-4:25 7:14-4:24 7:15-4:24 7:16-4:23 7:18-4:22 7:19-4:21 7:20-4:21 7:21-4:20 7:23-4:20 7:24-4:19 7:25-4:19'],
+    '2026-12': [1, '7:26-4:18 7:28-4:18 7:29-4:17 7:30-4:17 7:31-4:17 7:32-4:17 7:33-4:17 7:34-4:16 7:35-4:16 7:36-4:16 7:37-4:16 7:38-4:16 7:39-4:17 7:39-4:17 7:40-4:17 7:41-4:17 7:42-4:17 7:42-4:18 7:43-4:18 7:43-4:19 7:44-4:19 7:44-4:20 7:45-4:20 7:45-4:21 7:46-4:21 7:46-4:22 7:46-4:23 7:46-4:24 7:47-4:24 7:47-4:25 7:47-4:26'],
+    '2027-01': [1, '7:47-4:27 7:47-4:28 7:47-4:29 7:47-4:30 7:47-4:31 7:46-4:32 7:46-4:33 7:46-4:34 7:46-4:36 7:45-4:37 7:45-4:38 7:44-4:39 7:44-4:41 7:43-4:42 7:43-4:43 7:42-4:45 7:41-4:46 7:41-4:47 7:40-4:49 7:39-4:50 7:38-4:51 7:37-4:53 7:37-4:54 7:36-4:56 7:35-4:57 7:34-4:59 7:33-5:00 7:31-5:02 7:30-5:03 7:29-5:05 7:28-5:06']
+  }
+};
+// add = minutes from the DNR zone map; pad = minutes already built into the table
+const ZONES = {
+  MI_A: { name:'Michigan Zone A', table:'MI_A', add:0, pad:30 },
+  MI_B: { name:'Michigan Zone B', table:'MI_A', add:6, pad:30 },
+  MI_C: { name:'Michigan Zone C', table:'MI_A', add:12, pad:30 },
+  MI_D: { name:'Michigan Zone D', table:'MI_A', add:18, pad:30 },
+  MT_4: { name:'Montana Zone 4', table:'MT_4', add:0, pad:0 }
+};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 let areas = load(KEY, null) || SEED.map(a => ({...a}));
+for (const a of areas) if (a.zone === undefined) a.zone = SEED.find(s => s.id === a.id)?.zone || '';
 let wx = load(CACHE, {});
 save(KEY, areas);
 
@@ -154,6 +186,22 @@ const dayName = d => { const [y,mo,da] = d.split('-').map(Number); return new Da
 const hourLbl = t => { let h = +t.slice(11,13), ap = h < 12 ? 'a' : 'p'; h = h % 12 || 12; return h + ap; };
 const ago = ts => { const m = Math.round((Date.now() - ts)/60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m/60)} hr ago`; };
 
+// The weather service uses today's UTC offset for the whole forecast, so times past a
+// daylight saving change come back an hour off. Convert each one to the area's real clock time.
+function fixClock(d) {
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: d.timezone, hourCycle: 'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+  const conv = t => {
+    const p = {};
+    for (const x of fmt.formatToParts(new Date(Date.parse(t + ':00Z') - d.utc_offset_seconds * 1000))) p[x.type] = x.value;
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  };
+  d.current.time = conv(d.current.time);
+  d.hourly.time = d.hourly.time.map(conv);
+  d.daily.sunrise = d.daily.sunrise.map(conv);
+  d.daily.sunset = d.daily.sunset.map(conv);
+  return d;
+}
+
 async function fetchWx(a) {
   const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + a.lat + '&longitude=' + a.lon +
     '&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,cloud_cover,precipitation' +
@@ -162,7 +210,7 @@ async function fetchWx(a) {
     '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7';
   const r = await fetch(u);
   if (!r.ok) throw new Error('Weather service error ' + r.status);
-  const d = await r.json();
+  const d = fixClock(await r.json());
   wx[a.id] = { t: Date.now(), d };
   save(CACHE, wx);
 }
@@ -180,8 +228,20 @@ const WC = c => c == null ? '' : c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : 
 
 function lightFor(a, d, i) {
   const sr = mins(d.daily.sunrise[i]), ss = mins(d.daily.sunset[i]);
-  return { sr, ss, start: sr - (a.before ?? 30), end: ss + (a.after ?? 30) };
+  const o = officialSun(a, d.daily.time[i], d.timezone);
+  return { sr, ss, start: (o ? o.sr : sr) - (a.before ?? 30), end: (o ? o.ss : ss) + (a.after ?? 30), official: !!o };
 }
+// official sunrise and sunset for a date, or null when the area has no zone or the table does not cover the date
+function officialSun(a, date, tz) {
+  const z = ZONES[a.zone], m = z && TABLES[z.table][date.slice(0,7)];
+  const row = m && m[1].split(' ')[+date.slice(8,10) - m[0]];
+  if (!row) return null;
+  const [am, pm] = row.split('-').map(x => { const [h, n] = x.split(':').map(Number); return h*60 + n; });
+  // Michigan prints Eastern Time; its Central Time counties subtract an hour
+  const shift = z.add - (z.table === 'MI_A' && /Menominee|Chicago/.test(tz) ? 60 : 0);
+  return { sr: am + shift + z.pad, ss: pm + 720 + shift - z.pad };
+}
+const lightNote = (a, L) => L.official ? `Legal light: official ${ZONES[a.zone].name} table` : a.zone ? 'Legal light is an estimate: this date is not in the official table' : 'Legal light is an estimate, often minutes off. Use your state\u2019s table, or tap Edit to set a zone';
 
 function listView() {
   if (!areas.length) return '<p class="empty">No areas yet. Tap <b>+ Area</b> to add one.</p>';
@@ -194,7 +254,7 @@ function listView() {
       <div class="row">
         <div class="kv"><i>Wind from</i><b>${arrow(c.wind_direction_10m)} ${windTxt(c.wind_direction_10m)}</b></div>
         <div class="kv"><i>Speed / gust</i><b>${Math.round(c.wind_speed_10m)} / ${Math.round(c.wind_gusts_10m)} mph</b></div>
-        <div class="kv"><i>Legal light today</i><b class="legal">${hm(L.start)} – ${hm(L.end)}</b></div>
+        <div class="kv"><i>Legal light today${L.official ? '' : ' (estimate)'}</i><b class="legal">${hm(L.start)} – ${hm(L.end)}</b></div>
       </div>
       <p class="small" style="margin:6px 0 0">${WC(c.weather_code)} · feels ${Math.round(c.apparent_temperature)}° · updated ${ago(wx[a.id].t)}${a._err ? ' · refresh failed, showing saved data' : ''}</p>
     </a>`;
@@ -231,6 +291,7 @@ function detailView(a) {
       <div><i>Sunset</i><b>${hm(L.ss)}</b></div>
       <div class="lg"><i>Legal end</i><b>${hm(L.end)}</b></div>
     </div>
+    <p class="small" style="margin:8px 0 0">${lightNote(a, L)}</p>
   </section>`;
 
   // hourly: from the current hour, 48 hours
@@ -258,7 +319,7 @@ function detailView(a) {
       <div>
         <div class="bar" aria-hidden="true"><span style="left:${(D.temperature_2m_min[i]-lo)/span*100}%;right:${(hi-D.temperature_2m_max[i])/span*100}%"></span></div>
         <div class="small" style="margin-top:4px">${WC(D.weather_code[i])} · wind ${windTxt(D.wind_direction_10m_dominant[i])} up to ${Math.round(D.wind_speed_10m_max[i])} mph · precip ${D.precipitation_probability_max[i] ?? '–'}%</div>
-        <div class="small legal">Legal ${hm(Ld.start)} – ${hm(Ld.end)} · sun ${hm(Ld.sr)} / ${hm(Ld.ss)}</div>
+        <div class="small legal">Legal${Ld.official ? '' : ' (est.)'} ${hm(Ld.start)} – ${hm(Ld.end)} · sun ${hm(Ld.sr)} / ${hm(Ld.ss)}</div>
       </div>
       <div style="text-align:right"><b>${Math.round(D.temperature_2m_max[i])}°</b><div class="small">${Math.round(D.temperature_2m_min[i])}°</div></div>
     </div>`;
@@ -287,7 +348,7 @@ function stateLight(st) { return STATE_LIGHT[st] || [30, 30]; }
 function addArea(name, lat, lon, st) {
   const [before, after] = stateLight(st);
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
-  const a = { id, name, lat: +(+lat).toFixed(4), lon: +(+lon).toFixed(4), st: st || '', before, after };
+  const a = { id, name, lat: +(+lat).toFixed(4), lon: +(+lon).toFixed(4), st: st || '', zone: '', before, after };
   areas.push(a); save(KEY, areas); dlg.close();
   location.hash = id; refresh();
 }
@@ -336,14 +397,16 @@ $('here').addEventListener('click', () => {
 
 // ---- edit area ----
 let editing = null;
+$('ezone').innerHTML = '<option value="">None (estimate)</option>' + Object.entries(ZONES).map(([k, z]) => `<option value="${k}">${z.name}</option>`).join('');
 function openEdit(a) {
-  editing = a; $('ename').value = a.name; $('ebefore').value = a.before ?? 30; $('eafter').value = a.after ?? 30;
+  editing = a; $('ename').value = a.name; $('ezone').value = a.zone || ''; $('ebefore').value = a.before ?? 30; $('eafter').value = a.after ?? 30;
   $('del').textContent = 'Delete area'; $('edit').showModal();
 }
 $('ecancel').addEventListener('click', () => $('edit').close());
 $('editform').addEventListener('submit', e => {
   e.preventDefault();
   editing.name = $('ename').value.trim() || editing.name;
+  editing.zone = $('ezone').value;
   editing.before = Math.max(0, Math.min(90, +$('ebefore').value || 0));
   editing.after = Math.max(0, Math.min(90, +$('eafter').value || 0));
   save(KEY, areas); $('edit').close(); render();

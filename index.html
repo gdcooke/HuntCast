@@ -97,6 +97,15 @@ dialog h3{margin:20px 0 4px}
 .mover button{flex:none;width:52px;min-height:52px;padding:0;font-size:22px;background:var(--bg)}
 .mover button:disabled{opacity:.3;cursor:default}
 .empty{padding:30px 0;text-align:center;color:var(--dim)}
+#annbtn{width:100%;margin:0 0 6px}
+dialog label.tick{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-size:16px;color:var(--ink)}
+dialog label.tick input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--org);flex:none}
+.prev{background:#141a13;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px}
+.prev ul{margin:6px 0 0;padding-left:20px}
+details{margin-top:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+details ol{padding-left:22px;margin:4px 0 0;font-size:15px}
+details li{margin-bottom:8px}
 footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 @media(prefers-reduced-motion:no-preference){.card{transition:transform .1s}.card:active{transform:scale(.99)}}
 </style>
@@ -160,9 +169,50 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
   </form>
 </dialog>
 
+<dialog id="ann" aria-labelledby="anntitle">
+  <form id="annform" method="dialog">
+    <h2 id="anntitle">Spoken times</h2>
+    <p class="small" style="margin:0">Siri reads these out through your AirPods while the phone is locked. They are saved as reminders, so they work with no signal.</p>
+    <label for="aday">Day</label>
+    <select id="aday"></select>
+    <label class="tick"><input type="checkbox" id="afirst"> <span id="afirstlbl">First legal light</span></label>
+    <label class="tick"><input type="checkbox" id="alast"> <span id="alastlbl">Last legal light</span></label>
+    <label for="aclock">Say the time</label>
+    <select id="aclock"><option value="0">Off</option><option value="60">Every hour</option><option value="30">Every half hour</option></select>
+    <div class="two" id="arange">
+      <div><label for="afrom">From</label><select id="afrom"></select></div>
+      <div><label for="ato">Until</label><select id="ato"></select></div>
+    </div>
+    <div class="prev" id="aprev" role="status"></div>
+    <div class="msg" id="annmsg" role="alert"></div>
+    <div class="btns">
+      <button type="button" id="acancel">Close</button>
+      <button type="submit" class="pri" id="asend">Set spoken times</button>
+    </div>
+    <details>
+      <summary>One-time setup on each iPhone</summary>
+      <ol>
+        <li>Settings › Notifications › Announce Notifications: turn it on, then turn on <b>Reminders</b> in the list.</li>
+        <li>In Reminders, tap <b>Add List</b> and name it <b>HuntCast</b>.</li>
+        <li>In Shortcuts, tap <b>+</b> and name the shortcut exactly <b>HuntCast Times</b>. In its <b>Details</b>, turn on <b>Show in Share Sheet</b>.</li>
+        <li>Add <b>Find Reminders</b>. Tap <b>Add Filter</b> and set it to <b>List is HuntCast</b>.</li>
+        <li>Add <b>Remove Reminders</b>, using <b>Reminders</b> from step 4. This clears the last set of times.</li>
+        <li>Add <b>Split Text</b>: split <b>Shortcut Input</b> by <b>New Lines</b>.</li>
+        <li>Add <b>Repeat with Each</b>, using that Split Text. Steps 8 to 12 go inside the repeat.</li>
+        <li>Add <b>Split Text</b>: split <b>Repeat Item</b> by <b>Custom</b>, and type a <b>|</b> (the straight line on the symbols keyboard).</li>
+        <li>Add <b>Get Item from List</b>: <b>First Item</b> from the Split Text in step 8.</li>
+        <li>Add <b>Get Dates from Input</b>, using the item from step 9.</li>
+        <li>Add <b>Get Item from List</b>: <b>Last Item</b> from the Split Text in step 8.</li>
+        <li>Add <b>Add New Reminder</b>. Title: the item from step 11. List: <b>HuntCast</b>. Turn on the alert at <b>Dates</b> from step 10.</li>
+      </ol>
+      <p class="small">The first time, the iPhone asks to let HuntCast open Shortcuts and to let the shortcut use Reminders. Allow both.</p>
+    </details>
+  </form>
+</dialog>
+
 <script>
 {
-const VERSION = 2, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
+const VERSION = 3, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
 const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v2';
 const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
 const SEED = [
@@ -427,7 +477,8 @@ function detailView(a) {
       <div class="lg"><i>Legal end</i><b>${hm(L.end)}</b></div>
     </div>
     <p class="small" style="margin:8px 0 0">${lightNote(a, L)}</p>
-  </section>`;
+  </section>
+  <button id="annbtn">Spoken times</button>`;
 
   // hourly: from the current hour, 48 hours
   const H = w.hourly, nowKey = c.time.slice(0,13);
@@ -474,8 +525,78 @@ function render() {
     $('back').addEventListener('click', () => { location.hash = ''; });
     $('editbtn').addEventListener('click', () => openEdit(a));
     $('dupbtn').addEventListener('click', () => openEdit(a, true));
+    $('annbtn')?.addEventListener('click', () => openAnn(a));
   }
 }
+
+// ---- spoken times ----
+// HuntCast cannot speak while the phone is locked, so it hands the times to a Shortcut that turns them into
+// reminders in a "HuntCast" list; Siri's Announce Notifications reads them through the AirPods.
+// Each line sent is "<date and time on this phone's clock>|<words Siri reads>".
+const ANN_KEY = 'huntcast.announce.v1', SHORTCUT = 'HuntCast Times';
+let annArea = null, annPrefs = { first: true, last: true, clock: 0, from: 360, to: 1110, ...load(ANN_KEY, {}) };
+// the moment a wall-clock time happens in an area's time zone
+function instantIn(tz, day, m) {
+  const clock = clockIn(tz), [y, mo, d] = day.split('-').map(Number), want = Date.UTC(y, mo - 1, d, 0, m);
+  let t = want;
+  for (let k = 0; k < 3; k++) t += want - Date.parse(clock(new Date(t)) + ':00Z');
+  return t;
+}
+const phoneLine = t => { const d = new Date(t); return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ' at ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' '); };
+function annTimes(a, w, di, p) {
+  const day = w.daily.time[di], L = lightFor(a, w, di), out = [];
+  if (p.first) out.push({ m: L.start, say: `First legal light, ${hm(L.start)}` });
+  if (p.last) out.push({ m: L.end, say: `Last legal light, ${hm(L.end)}` });
+  if (p.clock) for (let m = Math.ceil(p.from / p.clock) * p.clock; m <= p.to; m += p.clock) if (!out.some(o => o.m === m)) out.push({ m, say: hm(m) });
+  const soon = Date.now() + 60000;
+  return out.map(o => ({ ...o, at: instantIn(w.timezone, day, o.m) })).filter(o => o.at > soon).sort((x, y) => x.at - y.at);
+}
+function annRead() {
+  annPrefs = { first: $('afirst').checked, last: $('alast').checked, clock: +$('aclock').value, from: +$('afrom').value, to: +$('ato').value };
+}
+function annShow() {
+  const a = annArea, w = wx[a.id]?.d; if (!w) return;
+  annRead();
+  const di = +$('aday').value, L = lightFor(a, w, di), est = L.official ? '' : ' (estimate)';
+  $('afirstlbl').textContent = `First legal light, ${hm(L.start)}${est}`;
+  $('alastlbl').textContent = `Last legal light, ${hm(L.end)}${est}`;
+  $('arange').hidden = !annPrefs.clock;
+  const list = annTimes(a, w, di, annPrefs);
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const away = clockIn(tz)(new Date()) !== clockIn(w.timezone)(new Date()) ? `<p class="small" style="margin:6px 0 0">These are ${esc(a.name)} times. They will go off at the right moment even though this phone is on a different time zone now.</p>` : '';
+  $('aprev').innerHTML = list.length
+    ? `<b>${list.length} spoken time${list.length > 1 ? 's' : ''}</b>, replacing any set before:<ul>${list.map(o => `<li>${esc(o.say)}</li>`).join('')}</ul>${away}`
+    : '<b>Nothing to set.</b> Pick something to say, or a later day.';
+  $('asend').disabled = !list.length;
+}
+function openAnn(a) {
+  const w = wx[a.id]?.d; if (!w) return;
+  annArea = a;
+  const today = clockIn(w.timezone)(new Date()), late = mins(today) > lightFor(a, w, 0).end;
+  $('aday').innerHTML = w.daily.time.slice(0, 2).map((d, i) => `<option value="${i}">${i ? 'Tomorrow' : 'Today'}, ${dayName(d)}</option>`).join('');
+  $('aday').value = late ? 1 : 0;
+  const opts = Array.from({ length: 48 }, (_, i) => `<option value="${i * 30}">${hm(i * 30)}</option>`).join('');
+  $('afrom').innerHTML = $('ato').innerHTML = opts;
+  $('afirst').checked = annPrefs.first; $('alast').checked = annPrefs.last;
+  $('aclock').value = annPrefs.clock; $('afrom').value = annPrefs.from; $('ato').value = annPrefs.to;
+  $('anntitle').textContent = `Spoken times: ${a.name}`;
+  $('annmsg').classList.remove('on');
+  annShow();
+  $('ann').showModal(); $('ann').scrollTop = 0;
+}
+$('annform').addEventListener('change', annShow);
+$('acancel').addEventListener('click', () => $('ann').close());
+$('annform').addEventListener('submit', e => {
+  e.preventDefault();
+  const a = annArea, w = wx[a.id]?.d; if (!w) return;
+  annRead(); save(ANN_KEY, annPrefs);
+  const list = annTimes(a, w, +$('aday').value, annPrefs);
+  if (!list.length) return;
+  const text = list.map(o => phoneLine(o.at) + '|' + o.say).join('\n');
+  $('annmsg').textContent = 'Opening Shortcuts. If nothing happens, check the one-time setup below.';
+  $('annmsg').classList.add('on');
+  location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT) + '&input=text&text=' + encodeURIComponent(text);
+});
 
 // ---- add area ----
 const dlg = $('dlg');

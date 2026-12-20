@@ -63,7 +63,8 @@ tr.dark td{color:#8f9586}
 tr.fav td{background:#33492a}
 tr.fav td:first-child{box-shadow:inset 4px 0 var(--ok)}
 .chk{color:var(--ok);font-weight:600}
-.favline{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:8px}
+.badge.far{background:none;color:var(--ok);box-shadow:inset 0 0 0 1.5px var(--ok)}
+.favline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .badge{background:var(--ok);color:#16200f;font-weight:600;font-size:14px;border-radius:99px;padding:2px 10px;white-space:nowrap}
 .days{display:grid;gap:8px}
 .dayrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 12px}
@@ -299,13 +300,13 @@ function hourFits(f, H, i) {
   if ((f.tMin != null || f.tMax != null) && temp == null) return false;
   return !(f.tMin != null && Math.round(temp) < f.tMin) && !(f.tMax != null && Math.round(temp) > f.tMax);
 }
-// Favored hours for the rest of today and the next two days: hours that fit the settings and still have legal light left.
+// Favored hours for the rest of today and the next 6 days (the whole forecast): hours that fit the settings and still have legal light left.
 // hours = matching indexes into the hourly forecast; runs = back-to-back hours joined and trimmed to legal light.
 // Returns null when the area has no favored settings.
 function favored(a, w) {
   if (!favTxt(a)) return null;
   const f = favOf(a), H = w.hourly, now = clockIn(w.timezone)(new Date()), today = now.slice(0,10), nowM = mins(now);
-  const end = plusDays(today, 2), hours = new Set(), runs = [], s = H.time.findIndex(t => t.slice(0,13) >= now.slice(0,13));
+  const end = plusDays(today, 6), hours = new Set(), runs = [], s = H.time.findIndex(t => t.slice(0,13) >= now.slice(0,13));
   for (let i = s; s >= 0 && i < H.time.length && H.time[i].slice(0,10) <= end; i++) {
     const day = H.time[i].slice(0,10), di = w.daily.time.indexOf(day);
     if (di < 0 || !hourFits(f, H, i)) continue;
@@ -328,14 +329,16 @@ function runTxt(r) {
   const from = hm(r.from), to = hm(r.to);
   return `${r.now ? 'now' : from.slice(-2) === to.slice(-2) ? from.slice(0,-3) : from} – ${to}`;
 }
+// One badge per favored day. Through day 3 badges are solid and list their hours; later days are outlined, as hourly wind is less certain
 function favLine(a, w) {
   const v = favored(a, w);
   if (!v) return '';
-  if (!v.runs.length) return '<p class="small" style="margin:6px 0 0">No favored hours today or the next 2 days</p>';
+  if (!v.runs.length) return '<p class="small" style="margin:6px 0 0">No favored hours in the next 7 days</p>';
   const days = [...new Set(v.runs.map(r => r.day))];
   const word = d => { const x = dayWord(d, v.today); return x[0].toUpperCase() + x.slice(1); };
-  return `<div class="favline"><span class="badge">Favored ${v.runs[0].now ? 'now' : dayWord(days[0], v.today)}</span></div>` +
-    days.map(d => `<div style="margin-top:4px"><span class="small">${word(d)}</span> ${v.runs.filter(r => r.day === d).map(runTxt).join(', ')}</div>`).join('');
+  const sure = plusDays(v.today, 2);
+  return `<div class="favline">${days.map((d, i) => `<span class="badge${d > sure ? ' far' : ''}">${i ? word(d) : 'Favored ' + (v.runs[0].now ? 'now' : dayWord(d, v.today))}</span>`).join('')}</div>` +
+    days.filter(d => d <= sure).map(d => `<div style="margin-top:4px"><span class="small">${word(d)}</span> ${v.runs.filter(r => r.day === d).map(runTxt).join(', ')}</div>`).join('');
 }
 const placeLine = a => a.place && a.place !== a.name ? `<div class="small">${esc(a.place)}</div>` : '';
 

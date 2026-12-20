@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HuntCast</title>
+<meta name="description" content="Hunt-area forecast: temperature, wind direction and speed, sunrise, sunset and legal shooting light for saved hunting spots.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HuntCast">
+<meta name="theme-color" content="#1c241b">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1c241b;--panel:#263125;--line:#3a4737;--ink:#f1ede4;--dim:#b8b8a8;--org:#ff6a13;--ok:#9fd36a;--warn:#ffcf4a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;cursor:pointer}
+button.pri{background:var(--org);border-color:var(--org);color:#1a1a1a;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#141a13;color:var(--ink);padding:0 12px;width:100%}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px 10px}
+header h1{font-size:34px;letter-spacing:.5px}
+header h1 b{color:var(--org)}
+header .sp{flex:1}
+main{max-width:760px;margin:0 auto;padding:0 16px 40px}
+.small{font-size:13px;color:var(--dim)}
+.card{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 12px;color:inherit}
+.card h2{font-size:26px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card h2 span{font-size:30px}
+.row{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}
+.kv{display:flex;flex-direction:column}
+.kv i{font-style:normal;font-size:13px;color:var(--dim)}
+.kv b{font-size:18px;font-weight:600}
+.arrow{display:inline-block;transition:none;color:var(--org)}
+.legal{color:var(--warn)}
+.hero{background:var(--panel);border-radius:18px;padding:18px;border:1px solid var(--line);margin-bottom:14px}
+.hero .big{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.hero .temp{font:700 64px/1 "Barlow Condensed",sans-serif}
+.compass{width:110px;height:110px;flex:none}
+.windtxt{font:700 30px/1.05 "Barlow Condensed",sans-serif}
+.sun{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.sun div{background:#1c241b;border-radius:10px;padding:8px}
+.sun i{display:block;font-style:normal;font-size:13px;color:var(--dim)}
+.sun b{font-size:18px;white-space:nowrap}
+@media(max-width:520px){.sun{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sun .lg b{color:var(--warn)}
+h3{font-size:22px;margin:18px 0 8px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--dim);font-weight:500;position:sticky;top:0;background:var(--bg)}
+td:first-child,th:first-child{text-align:left}
+tr.day td{background:#2f3b2d;font-weight:600;text-align:left;color:var(--org)}
+tr.dark td{color:#8f9586}
+.days{display:grid;gap:8px}
+.dayrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 12px}
+.bar{height:8px;border-radius:4px;background:#141a13;position:relative}
+.bar span{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#6fb3ff,var(--org))}
+.top{display:flex;gap:8px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
+.top h2{font-size:32px;flex:1}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,460px);padding:18px}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:26px;margin-bottom:10px}
+dialog label{display:block;margin:10px 0 4px;font-size:14px;color:var(--dim)}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.msg{padding:10px 12px;border-radius:10px;background:#3b2a1a;margin:8px 0;display:none}
+.msg.on{display:block}
+.results button{width:100%;text-align:left;margin-top:6px}
+.empty{padding:30px 0;text-align:center;color:var(--dim)}
+footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
+@media(prefers-reduced-motion:no-preference){.card{transition:transform .1s}.card:active{transform:scale(.99)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hunt<b>Cast</b></h1>
+  <span class="sp"></span>
+  <button id="refresh" aria-label="Refresh forecasts">Refresh</button>
+  <button id="add" class="pri">+ Area</button>
+</header>
+<main id="app"><p class="empty">Loading forecasts…</p></main>
+<footer class="small" id="foot">Forecast data: Open-Meteo. Legal light is sunrise/sunset ± the minutes set for each area (Michigan and Montana: 30). Always confirm with the current DNR / FWP regulations and official tables.</footer>
+
+<dialog id="dlg">
+  <form id="addform" method="dialog">
+    <h2 id="dlgTitle">Add a hunt area</h2>
+    <label for="q">ZIP code, town, or "lat, long"</label>
+    <input id="q" autocomplete="off" placeholder="49323 or Mikado, MI or 44.58, -83.42">
+    <div class="btns" style="justify-content:space-between">
+      <button type="button" id="here">Use my location</button>
+      <button type="submit" class="pri" id="find">Search</button>
+    </div>
+    <div class="msg" id="addmsg"></div>
+    <div class="results" id="results"></div>
+    <div class="btns"><button type="button" id="cancel">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="edit">
+  <form id="editform" method="dialog">
+    <h2>Edit area</h2>
+    <label for="ename">Name</label>
+    <input id="ename" autocomplete="off">
+    <label for="ebefore">Legal light starts (minutes before sunrise)</label>
+    <input id="ebefore" type="number" inputmode="numeric" min="0" max="90">
+    <label for="eafter">Legal light ends (minutes after sunset)</label>
+    <input id="eafter" type="number" inputmode="numeric" min="0" max="90">
+    <div class="btns" style="justify-content:space-between">
+      <button type="button" id="del">Delete area</button>
+      <span>
+        <button type="button" id="ecancel">Cancel</button>
+        <button type="submit" class="pri">Save</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<script>
+{
+const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v1';
+const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
+const SEED = [
+  { id:'dorr', name:'Dorr, MI', lat:42.7256, lon:-85.7206, st:'MI', before:30, after:30 },
+  { id:'mikado', name:'Mikado, MI', lat:44.5822, lon:-83.4211, st:'MI', before:30, after:30 },
+  { id:'broadus', name:'Broadus, MT', lat:45.4436, lon:-105.4103, st:'MT', before:30, after:30 }
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let areas = load(KEY, null) || SEED.map(a => ({...a}));
+let wx = load(CACHE, {});
+save(KEY, areas);
+
+const PTS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const card = deg => PTS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+const windTxt = deg => `${card(deg)} ${Math.round(deg)}°`;
+// wind direction is where wind comes FROM; arrow shows where it blows TO
+const arrow = deg => `<span class="arrow" style="transform:rotate(${Math.round(deg)+180}deg)" aria-hidden="true">↑</span>`;
+
+// API times are local to the area ("2026-12-20T07:58"); keep them as wall-clock minutes
+const mins = t => { const [h,m] = t.slice(11,16).split(':').map(Number); return h*60+m; };
+const hm = m => { m = ((m % 1440) + 1440) % 1440; let h = Math.floor(m/60), mm = m % 60, ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; return `${h}:${String(mm).padStart(2,'0')} ${ap}`; };
+const dayName = d => { const [y,mo,da] = d.split('-').map(Number); return new Date(y, mo-1, da).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}); };
+const hourLbl = t => { let h = +t.slice(11,13), ap = h < 12 ? 'a' : 'p'; h = h % 12 || 12; return h + ap; };
+const ago = ts => { const m = Math.round((Date.now() - ts)/60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m/60)} hr ago`; };
+
+async function fetchWx(a) {
+  const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + a.lat + '&longitude=' + a.lon +
+    '&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,cloud_cover,precipitation' +
+    '&hourly=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation_probability,cloud_cover' +
+    '&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_probability_max,weather_code' +
+    '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7';
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('Weather service error ' + r.status);
+  const d = await r.json();
+  wx[a.id] = { t: Date.now(), d };
+  save(CACHE, wx);
+}
+
+async function refresh(force) {
+  const stale = a => force || !wx[a.id] || Date.now() - wx[a.id].t > 15*60000;
+  const jobs = areas.filter(stale).map(a => fetchWx(a).catch(e => (a._err = e.message)));
+  areas.forEach(a => delete a._err);
+  render();
+  await Promise.all(jobs);
+  render();
+}
+
+const WC = c => c == null ? '' : c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Overcast' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Thunderstorms';
+
+function lightFor(a, d, i) {
+  const sr = mins(d.daily.sunrise[i]), ss = mins(d.daily.sunset[i]);
+  return { sr, ss, start: sr - (a.before ?? 30), end: ss + (a.after ?? 30) };
+}
+
+function listView() {
+  if (!areas.length) return '<p class="empty">No areas yet. Tap <b>+ Area</b> to add one.</p>';
+  return areas.map(a => {
+    const w = wx[a.id]?.d;
+    if (!w) return `<a class="card" href="#${esc(a.id)}"><h2>${esc(a.name)}</h2><p class="small">${a._err ? 'Could not load: ' + esc(a._err) : 'Loading…'}</p></a>`;
+    const c = w.current, L = lightFor(a, w, 0);
+    return `<a class="card" href="#${esc(a.id)}" style="text-decoration:none">
+      <h2>${esc(a.name)} <span>${Math.round(c.temperature_2m)}°</span></h2>
+      <div class="row">
+        <div class="kv"><i>Wind from</i><b>${arrow(c.wind_direction_10m)} ${windTxt(c.wind_direction_10m)}</b></div>
+        <div class="kv"><i>Speed / gust</i><b>${Math.round(c.wind_speed_10m)} / ${Math.round(c.wind_gusts_10m)} mph</b></div>
+        <div class="kv"><i>Legal light today</i><b class="legal">${hm(L.start)} – ${hm(L.end)}</b></div>
+      </div>
+      <p class="small" style="margin:6px 0 0">${WC(c.weather_code)} · feels ${Math.round(c.apparent_temperature)}° · updated ${ago(wx[a.id].t)}${a._err ? ' · refresh failed, showing saved data' : ''}</p>
+    </a>`;
+  }).join('');
+}
+
+function compassSvg(deg) {
+  const ticks = PTS.filter((_, i) => i % 4 === 0).map((p, i) => {
+    const ang = i * 90 * Math.PI/180, x = 55 + Math.sin(ang)*42, y = 55 - Math.cos(ang)*42 + 5;
+    return `<text x="${x}" y="${y}" text-anchor="middle" font-size="14" fill="#b8b8a8" font-family="Barlow Condensed">${p}</text>`;
+  }).join('');
+  return `<svg class="compass" viewBox="0 0 110 110" role="img" aria-label="Wind from ${windTxt(deg)}">
+    <circle cx="55" cy="55" r="52" fill="#1c241b" stroke="#3a4737" stroke-width="2"/>${ticks}
+    <g transform="rotate(${deg} 55 55)"><path d="M55 14 L63 34 L55 29 L47 34 Z" fill="#ff6a13" transform="rotate(180 55 55)"/><line x1="55" y1="22" x2="55" y2="80" stroke="#ff6a13" stroke-width="4" stroke-linecap="round"/></g>
+  </svg>`;
+}
+
+function detailView(a) {
+  const w = wx[a.id]?.d;
+  const head = `<div class="top"><button id="back" aria-label="Back to areas">‹ Areas</button><h2>${esc(a.name)}</h2><button id="editbtn">Edit</button></div>`;
+  if (!w) return head + `<p class="empty">${a._err ? 'Could not load: ' + esc(a._err) : 'Loading…'}</p>`;
+  const c = w.current, L = lightFor(a, w, 0);
+  let html = head + `<section class="hero">
+    <div class="big">
+      <div class="temp">${Math.round(c.temperature_2m)}°</div>
+      ${compassSvg(c.wind_direction_10m)}
+      <div><div class="small">Wind from</div><div class="windtxt">${windTxt(c.wind_direction_10m)}</div>
+      <div>${Math.round(c.wind_speed_10m)} mph, gusts ${Math.round(c.wind_gusts_10m)}</div></div>
+    </div>
+    <p class="small" style="margin:8px 0 0">${WC(c.weather_code)} · feels like ${Math.round(c.apparent_temperature)}° · clouds ${c.cloud_cover}% · arrow shows where the wind (and your scent) is heading · updated ${ago(wx[a.id].t)}</p>
+    <div class="sun">
+      <div class="lg"><i>Legal start</i><b>${hm(L.start)}</b></div>
+      <div><i>Sunrise</i><b>${hm(L.sr)}</b></div>
+      <div><i>Sunset</i><b>${hm(L.ss)}</b></div>
+      <div class="lg"><i>Legal end</i><b>${hm(L.end)}</b></div>
+    </div>
+  </section>`;
+
+  // hourly: from the current hour, 48 hours
+  const H = w.hourly, nowKey = c.time.slice(0,13);
+  let s = H.time.findIndex(t => t.slice(0,13) === nowKey); if (s < 0) s = 0;
+  let rows = '', lastDay = '';
+  for (let i = s; i < Math.min(s + 48, H.time.length); i++) {
+    const t = H.time[i], day = t.slice(0,10), di = w.daily.time.indexOf(day);
+    if (day !== lastDay) { rows += `<tr class="day"><td colspan="6">${dayName(day)}</td></tr>`; lastDay = day; }
+    const Ld = di >= 0 ? lightFor(a, w, di) : null, m = mins(t);
+    const dark = Ld && (m + 59 < Ld.start || m > Ld.end);
+    rows += `<tr class="${dark ? 'dark' : ''}"><td>${hourLbl(t)}</td><td>${Math.round(H.temperature_2m[i])}°</td>
+      <td>${arrow(H.wind_direction_10m[i])} ${windTxt(H.wind_direction_10m[i])}</td>
+      <td>${Math.round(H.wind_speed_10m[i])}</td><td>${Math.round(H.wind_gusts_10m[i])}</td><td>${H.precipitation_probability[i] ?? '–'}%</td></tr>`;
+  }
+  html += `<h3>Next 48 hours</h3><p class="small" style="margin:0 0 6px">Greyed hours are outside legal shooting light. Speeds in mph.</p>
+    <div class="scroll"><table><thead><tr><th>Hour</th><th>Temp</th><th>Wind from</th><th>Mph</th><th>Gust</th><th>Precip</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+
+  // 7 day
+  const D = w.daily, lo = Math.min(...D.temperature_2m_min), hi = Math.max(...D.temperature_2m_max), span = Math.max(1, hi - lo);
+  html += `<h3>7 days</h3><div class="days">` + D.time.map((d, i) => {
+    const Ld = lightFor(a, w, i);
+    return `<div class="dayrow">
+      <div><b>${dayName(d).split(',')[0]}</b><div class="small">${dayName(d).split(', ')[1] || ''}</div></div>
+      <div>
+        <div class="bar" aria-hidden="true"><span style="left:${(D.temperature_2m_min[i]-lo)/span*100}%;right:${(hi-D.temperature_2m_max[i])/span*100}%"></span></div>
+        <div class="small" style="margin-top:4px">${WC(D.weather_code[i])} · wind ${windTxt(D.wind_direction_10m_dominant[i])} up to ${Math.round(D.wind_speed_10m_max[i])} mph · precip ${D.precipitation_probability_max[i] ?? '–'}%</div>
+        <div class="small legal">Legal ${hm(Ld.start)} – ${hm(Ld.end)} · sun ${hm(Ld.sr)} / ${hm(Ld.ss)}</div>
+      </div>
+      <div style="text-align:right"><b>${Math.round(D.temperature_2m_max[i])}°</b><div class="small">${Math.round(D.temperature_2m_min[i])}°</div></div>
+    </div>`;
+  }).join('') + `</div>`;
+  return html;
+}
+
+function render() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const a = areas.find(x => x.id === id);
+  $('app').innerHTML = a ? detailView(a) : listView();
+  if (a) {
+    $('back').addEventListener('click', () => { location.hash = ''; });
+    $('editbtn').addEventListener('click', () => openEdit(a));
+  }
+}
+
+// ---- add area ----
+const dlg = $('dlg');
+const showMsg = t => { $('addmsg').textContent = t; $('addmsg').classList.toggle('on', !!t); };
+$('add').addEventListener('click', () => { $('q').value = ''; $('results').innerHTML = ''; showMsg(''); dlg.showModal(); $('q').focus(); });
+$('cancel').addEventListener('click', () => dlg.close());
+$('refresh').addEventListener('click', () => refresh(true));
+
+function stateLight(st) { return STATE_LIGHT[st] || [30, 30]; }
+function addArea(name, lat, lon, st) {
+  const [before, after] = stateLight(st);
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
+  const a = { id, name, lat: +(+lat).toFixed(4), lon: +(+lon).toFixed(4), st: st || '', before, after };
+  areas.push(a); save(KEY, areas); dlg.close();
+  location.hash = id; refresh();
+}
+const ST = {Alabama:'AL',Alaska:'AK',Arizona:'AZ',Arkansas:'AR',California:'CA',Colorado:'CO',Connecticut:'CT',Delaware:'DE',Florida:'FL',Georgia:'GA',Hawaii:'HI',Idaho:'ID',Illinois:'IL',Indiana:'IN',Iowa:'IA',Kansas:'KS',Kentucky:'KY',Louisiana:'LA',Maine:'ME',Maryland:'MD',Massachusetts:'MA',Michigan:'MI',Minnesota:'MN',Mississippi:'MS',Missouri:'MO',Montana:'MT',Nebraska:'NE',Nevada:'NV','New Hampshire':'NH','New Jersey':'NJ','New Mexico':'NM','New York':'NY','North Carolina':'NC','North Dakota':'ND',Ohio:'OH',Oklahoma:'OK',Oregon:'OR',Pennsylvania:'PA','Rhode Island':'RI','South Carolina':'SC','South Dakota':'SD',Tennessee:'TN',Texas:'TX',Utah:'UT',Vermont:'VT',Virginia:'VA',Washington:'WA','West Virginia':'WV',Wisconsin:'WI',Wyoming:'WY'};
+
+let found = [];
+function showResults(list) {
+  found = list;
+  $('results').innerHTML = list.length ? list.map((r, i) => `<button type="button" data-i="${i}">${esc(r.name)} <span class="small">${r.lat.toFixed(3)}, ${r.lon.toFixed(3)}</span></button>`).join('') : '';
+  if (!list.length) showMsg('Nothing found. Try a ZIP code, "Town, ST", or coordinates.');
+}
+$('results').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const r = found[+b.dataset.i]; addArea(r.name, r.lat, r.lon, r.st);
+});
+
+$('addform').addEventListener('submit', async e => {
+  e.preventDefault(); showMsg(''); $('results').innerHTML = '';
+  const q = $('q').value.trim(); if (!q) return;
+  try {
+    const ll = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (ll) return showResults([{ name: `Spot ${(+ll[1]).toFixed(3)}, ${(+ll[2]).toFixed(3)}`, lat: +ll[1], lon: +ll[2], st: '' }]);
+    if (/^\d{5}$/.test(q)) {
+      const r = await fetch('https://api.zippopotam.us/us/' + q);
+      if (!r.ok) return showResults([]);
+      const d = await r.json();
+      return showResults(d.places.map(p => ({ name: `${p['place name']}, ${p['state abbreviation']} ${q}`, lat: +p.latitude, lon: +p.longitude, st: p['state abbreviation'] })));
+    }
+    const m = q.match(/^(.*?)[,\s]+([A-Za-z]{2})$/), name = m ? m[1] : q, want = m ? m[2].toUpperCase() : '';
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&countryCode=US&name=' + encodeURIComponent(name));
+    const d = await r.json();
+    let list = (d.results || []).map(p => ({ name: `${p.name}, ${ST[p.admin1] || p.admin1 || ''}`, lat: p.latitude, lon: p.longitude, st: ST[p.admin1] || '' }));
+    if (want) list = list.filter(p => p.st === want);
+    showResults(list);
+  } catch (err) { showMsg('Search failed. Check your signal and try again.'); }
+});
+
+$('here').addEventListener('click', () => {
+  showMsg('Finding your location…');
+  if (!navigator.geolocation) return showMsg('Location is not available in this browser.');
+  navigator.geolocation.getCurrentPosition(p => {
+    showMsg('');
+    showResults([{ name: 'My spot ' + new Date().toLocaleDateString(), lat: p.coords.latitude, lon: p.coords.longitude, st: '' }]);
+  }, () => showMsg('Could not get your location. Allow location for this site in Settings.'), { enableHighAccuracy: true, timeout: 15000 });
+});
+
+// ---- edit area ----
+let editing = null;
+function openEdit(a) {
+  editing = a; $('ename').value = a.name; $('ebefore').value = a.before ?? 30; $('eafter').value = a.after ?? 30;
+  $('del').textContent = 'Delete area'; $('edit').showModal();
+}
+$('ecancel').addEventListener('click', () => $('edit').close());
+$('editform').addEventListener('submit', e => {
+  e.preventDefault();
+  editing.name = $('ename').value.trim() || editing.name;
+  editing.before = Math.max(0, Math.min(90, +$('ebefore').value || 0));
+  editing.after = Math.max(0, Math.min(90, +$('eafter').value || 0));
+  save(KEY, areas); $('edit').close(); render();
+});
+$('del').addEventListener('click', () => {
+  const b = $('del');
+  if (b.textContent !== 'Tap again to delete') { b.textContent = 'Tap again to delete'; return; }
+  areas = areas.filter(x => x !== editing); delete wx[editing.id];
+  save(KEY, areas); save(CACHE, wx); $('edit').close(); location.hash = ''; render();
+});
+
+addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+refresh();
+}
+</script>
+</body>
+</html>

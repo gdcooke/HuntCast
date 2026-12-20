@@ -89,6 +89,13 @@ dialog label{display:block;margin:10px 0 4px;font-size:14px;color:var(--dim)}
 .dirs button[aria-pressed=true]{background:var(--org);border-color:var(--org);color:#1a1a1a;font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 dialog h3{margin:20px 0 4px}
+.listbar{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin:0 0 10px}
+.listbar .small{margin:0 auto 0 0}
+.mover{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.mover h2{display:block;font-size:24px;overflow-wrap:anywhere}
+.mover>div{flex:1}
+.mover button{flex:none;width:52px;min-height:52px;padding:0;font-size:22px;background:var(--bg)}
+.mover button:disabled{opacity:.3;cursor:default}
 .empty{padding:30px 0;text-align:center;color:var(--dim)}
 footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 @media(prefers-reduced-motion:no-preference){.card{transition:transform .1s}.card:active{transform:scale(.99)}}
@@ -155,7 +162,7 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 
 <script>
 {
-const VERSION = 1, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
+const VERSION = 2, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
 const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v2';
 const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
 const SEED = [
@@ -343,9 +350,35 @@ function favLine(a, w) {
 }
 const placeLine = a => a.place && a.place !== a.name ? `<div class="small">${esc(a.place)}</div>` : '';
 
+// ---- card order ----
+// The cards show in the order of the saved areas list, so moving a card moves its area in that list
+let ordering = false;
+function orderView() {
+  const n = areas.length;
+  const btn = (a, i, by) => `<button data-move="${by}" data-id="${esc(a.id)}" aria-label="Move ${esc(a.name)} ${by < 0 ? 'up' : 'down'}, now ${i + 1} of ${n}"${areas[i + by] ? '' : ' disabled'}>${by < 0 ? '↑' : '↓'}</button>`;
+  return `<div class="listbar"><p class="small">Tap the arrows to move an area.</p><button id="order" class="pri">Done</button></div>` +
+    areas.map((a, i) => `<div class="card mover"><div><h2>${esc(a.name)}</h2>${placeLine(a)}</div>${btn(a, i, -1)}${btn(a, i, 1)}</div>`).join('');
+}
+function moveArea(id, by) {
+  const i = areas.findIndex(a => a.id === id), j = i + by;
+  if (i < 0 || !areas[j]) return;
+  [areas[i], areas[j]] = [areas[j], areas[i]];
+  save(KEY, areas); render();
+  // keep keyboard and VoiceOver focus on the card that moved
+  const btns = [...document.querySelectorAll('[data-move]')].filter(b => b.dataset.id === id && !b.disabled);
+  (btns.find(b => +b.dataset.move === by) || btns[0])?.focus({ preventScroll: true });
+}
+$('app').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'order') { ordering = !ordering; render(); $('order')?.focus({ preventScroll: true }); }
+  else if (b.dataset.move) moveArea(b.dataset.id, +b.dataset.move);
+});
+
 function listView() {
   if (!areas.length) return '<p class="empty">No areas yet. Tap <b>+ Area</b> to add one.</p>';
-  return areas.map(a => {
+  if (areas.length < 2) ordering = false;
+  if (ordering) return orderView();
+  return (areas.length > 1 ? '<div class="listbar"><button id="order">Reorder</button></div>' : '') + areas.map(a => {
     const w = wx[a.id]?.d;
     if (!w) return `<a class="card" href="#${esc(a.id)}"><h2>${esc(a.name)}</h2>${placeLine(a)}<p class="small">${a._err ? 'Could not load: ' + esc(a._err) : 'Loading…'}</p></a>`;
     const c = w.current, L = lightFor(a, w, 0);
@@ -437,6 +470,7 @@ function render() {
   const a = areas.find(x => x.id === id);
   $('app').innerHTML = a ? detailView(a) : listView();
   if (a) {
+    ordering = false;
     $('back').addEventListener('click', () => { location.hash = ''; });
     $('editbtn').addEventListener('click', () => openEdit(a));
     $('dupbtn').addEventListener('click', () => openEdit(a, true));

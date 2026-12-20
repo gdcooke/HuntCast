@@ -46,11 +46,11 @@ main{max-width:760px;margin:0 auto;padding:0 16px 40px}
 .hero .temp{font:700 64px/1 "Barlow Condensed",sans-serif}
 .compass{width:110px;height:110px;flex:none}
 .windtxt{font:700 30px/1.05 "Barlow Condensed",sans-serif}
-.sun{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.sun{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
 .sun div{background:#1c241b;border-radius:10px;padding:8px}
 .sun i{display:block;font-style:normal;font-size:13px;color:var(--dim)}
 .sun b{font-size:18px;white-space:nowrap}
-@media(max-width:520px){.sun{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.sun{grid-template-columns:repeat(2,minmax(0,1fr))}.sun .fl{grid-column:1/-1}}
 .sun .lg b{color:var(--warn)}
 h3{font-size:22px;margin:18px 0 8px}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -60,12 +60,19 @@ th{font-size:13px;color:var(--dim);font-weight:500;position:sticky;top:0;backgro
 td:first-child,th:first-child{text-align:left}
 tr.day td{background:#2f3b2d;font-weight:600;text-align:left;color:var(--org)}
 tr.dark td{color:#8f9586}
+tr.fav td{background:#33492a}
+tr.fav td:first-child{box-shadow:inset 4px 0 var(--ok)}
+.chk{color:var(--ok);font-weight:600}
+.favline{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:8px}
+.badge{background:var(--ok);color:#16200f;font-weight:600;font-size:14px;border-radius:99px;padding:2px 10px;white-space:nowrap}
 .days{display:grid;gap:8px}
 .dayrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 12px}
 .bar{height:8px;border-radius:4px;background:#141a13;position:relative}
 .bar span{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#6fb3ff,var(--org))}
 .top{display:flex;gap:8px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
-.top h2{font-size:32px;flex:1}
+.top h2{font-size:32px;flex:1 0 100%;order:1;overflow-wrap:anywhere}
+.top #back{margin-right:auto}
+.btns span:last-child{margin-left:auto}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,460px);padding:18px}
 dialog::backdrop{background:#000a}
 dialog h2{font-size:26px;margin-bottom:10px}
@@ -74,6 +81,11 @@ dialog label{display:block;margin:10px 0 4px;font-size:14px;color:var(--dim)}
 .msg{padding:10px 12px;border-radius:10px;background:#3b2a1a;margin:8px 0;display:none}
 .msg.on{display:block}
 .results button{width:100%;text-align:left;margin-top:6px}
+.dirs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dirs button{padding:0}
+.dirs button[aria-pressed=true]{background:var(--org);border-color:var(--org);color:#1a1a1a;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+dialog h3{margin:20px 0 4px}
 .empty{padding:30px 0;text-align:center;color:var(--dim)}
 footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 @media(prefers-reduced-motion:no-preference){.card{transition:transform .1s}.card:active{transform:scale(.99)}}
@@ -106,9 +118,20 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 
 <dialog id="edit">
   <form id="editform" method="dialog">
-    <h2>Edit area</h2>
+    <h2 id="etitle">Edit area</h2>
     <label for="ename">Name</label>
     <input id="ename" autocomplete="off">
+    <h3>Favored settings</h3>
+    <p class="small" style="margin:0">Leave anything blank if it doesn't matter for this spot.</p>
+    <label id="dirlbl">Wind from (tap every good direction)</label>
+    <div class="dirs" id="edirs" role="group" aria-labelledby="dirlbl"></div>
+    <label for="ewind">Max wind speed (mph, not gusts)</label>
+    <input id="ewind" type="number" inputmode="numeric" min="0" max="100" placeholder="Any">
+    <div class="two">
+      <div><label for="etmin">Lowest temp (°F)</label><input id="etmin" type="number" min="-60" max="130" placeholder="Any"></div>
+      <div><label for="etmax">Highest temp (°F)</label><input id="etmax" type="number" min="-60" max="130" placeholder="Any"></div>
+    </div>
+    <h3>Legal light</h3>
     <label for="ezone">Official legal light zone</label>
     <select id="ezone"></select>
     <p class="small" style="margin:6px 0 0">Find a Michigan zone on the <a href="https://www.michigan.gov/dnr/managing-resources/laws/regulations/deer" target="_blank" rel="noopener" style="color:inherit">DNR hunting hours map</a>. Montana Zone 4 is the eastern counties, including Powder River.</p>
@@ -116,6 +139,7 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
     <input id="ebefore" type="number" inputmode="numeric" min="0" max="90">
     <label for="eafter">Legal light ends (minutes after sunset)</label>
     <input id="eafter" type="number" inputmode="numeric" min="0" max="90">
+    <div class="msg" id="editmsg" role="alert"></div>
     <div class="btns" style="justify-content:space-between">
       <button type="button" id="del">Delete area</button>
       <span>
@@ -170,6 +194,8 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 
 let areas = load(KEY, null) || SEED.map(a => ({...a}));
 for (const a of areas) if (a.zone === undefined) a.zone = SEED.find(s => s.id === a.id)?.zone || '';
+// place = the town an area was added as; it still shows once the area is renamed for a stand
+for (const a of areas) if (a.place === undefined) a.place = SEED.find(s => s.id === a.id)?.name || (a.st ? a.name : '');
 let wx = load(CACHE, {});
 save(KEY, areas);
 
@@ -186,15 +212,21 @@ const dayName = d => { const [y,mo,da] = d.split('-').map(Number); return new Da
 const hourLbl = t => { let h = +t.slice(11,13), ap = h < 12 ? 'a' : 'p'; h = h % 12 || 12; return h + ap; };
 const ago = ts => { const m = Math.round((Date.now() - ts)/60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m/60)} hr ago`; };
 
+// returns a function that turns a Date into a time zone's wall clock, "2026-12-20T07:58"
+function clockIn(tz) {
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+  return date => {
+    const p = {};
+    for (const x of fmt.formatToParts(date)) p[x.type] = x.value;
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  };
+}
+
 // The weather service uses today's UTC offset for the whole forecast, so times past a
 // daylight saving change come back an hour off. Convert each one to the area's real clock time.
 function fixClock(d) {
-  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: d.timezone, hourCycle: 'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
-  const conv = t => {
-    const p = {};
-    for (const x of fmt.formatToParts(new Date(Date.parse(t + ':00Z') - d.utc_offset_seconds * 1000))) p[x.type] = x.value;
-    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-  };
+  const clock = clockIn(d.timezone);
+  const conv = t => clock(new Date(Date.parse(t + ':00Z') - d.utc_offset_seconds * 1000));
   d.current.time = conv(d.current.time);
   d.hourly.time = d.hourly.time.map(conv);
   d.daily.sunrise = d.daily.sunrise.map(conv);
@@ -226,6 +258,7 @@ async function refresh(force) {
 
 const WC = c => c == null ? '' : c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Overcast' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Thunderstorms';
 
+const FIRST_LIGHT = 60;   // minutes before the sunrise shown
 function lightFor(a, d, i) {
   const sr = mins(d.daily.sunrise[i]), ss = mins(d.daily.sunset[i]);
   const o = officialSun(a, d.daily.time[i], d.timezone);
@@ -243,14 +276,75 @@ function officialSun(a, date, tz) {
 }
 const lightNote = (a, L) => L.official ? `Legal light: official ${ZONES[a.zone].name} table` : a.zone ? 'Legal light is an estimate: this date is not in the official table' : 'Legal light is an estimate, often minutes off. Use your state\u2019s table, or tap Edit to set a zone';
 
+// ---- favored settings ----
+// a.fav = { dirs: ['NW', ...], maxWind, tMin, tMax }; empty dirs or null means "any"
+const NOFAV = { dirs: [], maxWind: null, tMin: null, tMax: null };
+const favOf = a => ({ ...NOFAV, ...a.fav });
+function favTxt(a) {
+  const f = favOf(a), out = [];
+  if (f.dirs.length) out.push('wind from ' + f.dirs.join(', '));
+  if (f.maxWind != null) out.push(`wind up to ${f.maxWind} mph`);
+  if (f.tMin != null && f.tMax != null) out.push(`${f.tMin}° to ${f.tMax}°`);
+  else if (f.tMin != null) out.push(`${f.tMin}° or warmer`);
+  else if (f.tMax != null) out.push(`${f.tMax}° or colder`);
+  return out.join(' · ');
+}
+// does forecast hour i fit the area's settings? Compares the rounded numbers shown on screen
+function hourFits(f, H, i) {
+  const deg = H.wind_direction_10m[i], mph = H.wind_speed_10m[i], temp = H.temperature_2m[i];
+  if (f.dirs.length && (deg == null || !f.dirs.includes(card(deg)))) return false;
+  if (f.maxWind != null && (mph == null || Math.round(mph) > f.maxWind)) return false;
+  if ((f.tMin != null || f.tMax != null) && temp == null) return false;
+  return !(f.tMin != null && Math.round(temp) < f.tMin) && !(f.tMax != null && Math.round(temp) > f.tMax);
+}
+// Favored hours for the rest of today and the next two days: hours that fit the settings and still have legal light left.
+// hours = matching indexes into the hourly forecast; runs = back-to-back hours joined and trimmed to legal light.
+// Returns null when the area has no favored settings.
+function favored(a, w) {
+  if (!favTxt(a)) return null;
+  const f = favOf(a), H = w.hourly, now = clockIn(w.timezone)(new Date()), today = now.slice(0,10), nowM = mins(now);
+  const end = plusDays(today, 2), hours = new Set(), runs = [], s = H.time.findIndex(t => t.slice(0,13) >= now.slice(0,13));
+  for (let i = s; s >= 0 && i < H.time.length && H.time[i].slice(0,10) <= end; i++) {
+    const day = H.time[i].slice(0,10), di = w.daily.time.indexOf(day);
+    if (di < 0 || !hourFits(f, H, i)) continue;
+    const L = lightFor(a, w, di), m = mins(H.time[i]);
+    const from = Math.max(m, L.start, day === today ? nowM : 0), to = Math.min(m + 60, L.end);
+    if (from >= to) continue;
+    const last = runs[runs.length - 1];
+    if (last && last.day === day && hours.has(i - 1)) last.to = to;
+    else runs.push({ day, from, to, now: day === today && from === nowM });
+    hours.add(i);
+  }
+  return { hours, runs, today };
+}
+const plusDays = (day, n) => new Date(Date.parse(day + 'T00:00Z') + n*864e5).toISOString().slice(0,10);
+function dayWord(day, today) {
+  if (day === today) return 'today';
+  return day === plusDays(today, 1) ? 'tomorrow' : dayName(day).split(',')[0];
+}
+function runTxt(r) {
+  const from = hm(r.from), to = hm(r.to);
+  return `${r.now ? 'now' : from.slice(-2) === to.slice(-2) ? from.slice(0,-3) : from} – ${to}`;
+}
+function favLine(a, w) {
+  const v = favored(a, w);
+  if (!v) return '';
+  if (!v.runs.length) return '<p class="small" style="margin:6px 0 0">No favored hours today or the next 2 days</p>';
+  const days = [...new Set(v.runs.map(r => r.day))];
+  const word = d => { const x = dayWord(d, v.today); return x[0].toUpperCase() + x.slice(1); };
+  return `<div class="favline"><span class="badge">Favored ${v.runs[0].now ? 'now' : dayWord(days[0], v.today)}</span></div>` +
+    days.map(d => `<div style="margin-top:4px"><span class="small">${word(d)}</span> ${v.runs.filter(r => r.day === d).map(runTxt).join(', ')}</div>`).join('');
+}
+const placeLine = a => a.place && a.place !== a.name ? `<div class="small">${esc(a.place)}</div>` : '';
+
 function listView() {
   if (!areas.length) return '<p class="empty">No areas yet. Tap <b>+ Area</b> to add one.</p>';
   return areas.map(a => {
     const w = wx[a.id]?.d;
-    if (!w) return `<a class="card" href="#${esc(a.id)}"><h2>${esc(a.name)}</h2><p class="small">${a._err ? 'Could not load: ' + esc(a._err) : 'Loading…'}</p></a>`;
+    if (!w) return `<a class="card" href="#${esc(a.id)}"><h2>${esc(a.name)}</h2>${placeLine(a)}<p class="small">${a._err ? 'Could not load: ' + esc(a._err) : 'Loading…'}</p></a>`;
     const c = w.current, L = lightFor(a, w, 0);
     return `<a class="card" href="#${esc(a.id)}" style="text-decoration:none">
-      <h2>${esc(a.name)} <span>${Math.round(c.temperature_2m)}°</span></h2>
+      <h2>${esc(a.name)} <span>${Math.round(c.temperature_2m)}°</span></h2>${placeLine(a)}${favLine(a, w)}
       <div class="row">
         <div class="kv"><i>Wind from</i><b>${arrow(c.wind_direction_10m)} ${windTxt(c.wind_direction_10m)}</b></div>
         <div class="kv"><i>Speed / gust</i><b>${Math.round(c.wind_speed_10m)} / ${Math.round(c.wind_gusts_10m)} mph</b></div>
@@ -274,7 +368,8 @@ function compassSvg(deg) {
 
 function detailView(a) {
   const w = wx[a.id]?.d;
-  const head = `<div class="top"><button id="back" aria-label="Back to areas">‹ Areas</button><h2>${esc(a.name)}</h2><button id="editbtn">Edit</button></div>`;
+  const head = `<div class="top"><button id="back" aria-label="Back to areas">‹ Areas</button><h2>${esc(a.name)}${placeLine(a)}</h2><button id="dupbtn">Duplicate</button><button id="editbtn">Edit</button></div>
+    <p class="small" style="margin:0 0 12px"><b>Favored:</b> ${esc(favTxt(a)) || 'not set. Tap Edit to choose wind and temperature'}</p>`;
   if (!w) return head + `<p class="empty">${a._err ? 'Could not load: ' + esc(a._err) : 'Loading…'}</p>`;
   const c = w.current, L = lightFor(a, w, 0);
   let html = head + `<section class="hero">
@@ -286,6 +381,7 @@ function detailView(a) {
     </div>
     <p class="small" style="margin:8px 0 0">${WC(c.weather_code)} · feels like ${Math.round(c.apparent_temperature)}° · clouds ${c.cloud_cover}% · arrow shows where the wind (and your scent) is heading · updated ${ago(wx[a.id].t)}</p>
     <div class="sun">
+      <div class="fl"><i>First light (1 hr before sunrise)</i><b>${hm(L.sr - FIRST_LIGHT)}</b></div>
       <div class="lg"><i>Legal start</i><b>${hm(L.start)}</b></div>
       <div><i>Sunrise</i><b>${hm(L.sr)}</b></div>
       <div><i>Sunset</i><b>${hm(L.ss)}</b></div>
@@ -298,16 +394,18 @@ function detailView(a) {
   const H = w.hourly, nowKey = c.time.slice(0,13);
   let s = H.time.findIndex(t => t.slice(0,13) === nowKey); if (s < 0) s = 0;
   let rows = '', lastDay = '';
+  const v = favored(a, w);
   for (let i = s; i < Math.min(s + 48, H.time.length); i++) {
     const t = H.time[i], day = t.slice(0,10), di = w.daily.time.indexOf(day);
     if (day !== lastDay) { rows += `<tr class="day"><td colspan="6">${dayName(day)}</td></tr>`; lastDay = day; }
     const Ld = di >= 0 ? lightFor(a, w, di) : null, m = mins(t);
     const dark = Ld && (m + 59 < Ld.start || m > Ld.end);
-    rows += `<tr class="${dark ? 'dark' : ''}"><td>${hourLbl(t)}</td><td>${Math.round(H.temperature_2m[i])}°</td>
+    const fav = v && v.hours.has(i);
+    rows += `<tr class="${fav ? 'fav' : dark ? 'dark' : ''}"><td>${hourLbl(t)}${fav ? ' <span class="chk" role="img" aria-label="favored">✓</span>' : ''}</td><td>${Math.round(H.temperature_2m[i])}°</td>
       <td>${arrow(H.wind_direction_10m[i])} ${windTxt(H.wind_direction_10m[i])}</td>
       <td>${Math.round(H.wind_speed_10m[i])}</td><td>${Math.round(H.wind_gusts_10m[i])}</td><td>${H.precipitation_probability[i] ?? '–'}%</td></tr>`;
   }
-  html += `<h3>Next 48 hours</h3><p class="small" style="margin:0 0 6px">Greyed hours are outside legal shooting light. Speeds in mph.</p>
+  html += `<h3>Next 48 hours</h3><p class="small" style="margin:0 0 6px">Greyed hours are outside legal shooting light. Speeds in mph.${!v ? '' : rows.includes('class="fav"') ? ' <span class="chk">✓ Green hours</span> match your favored settings.' : ' No hours match your favored settings.'}</p>
     <div class="scroll"><table><thead><tr><th>Hour</th><th>Temp</th><th>Wind from</th><th>Mph</th><th>Gust</th><th>Precip</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 
   // 7 day
@@ -320,6 +418,7 @@ function detailView(a) {
         <div class="bar" aria-hidden="true"><span style="left:${(D.temperature_2m_min[i]-lo)/span*100}%;right:${(hi-D.temperature_2m_max[i])/span*100}%"></span></div>
         <div class="small" style="margin-top:4px">${WC(D.weather_code[i])} · wind ${windTxt(D.wind_direction_10m_dominant[i])} up to ${Math.round(D.wind_speed_10m_max[i])} mph · precip ${D.precipitation_probability_max[i] ?? '–'}%</div>
         <div class="small legal">Legal${Ld.official ? '' : ' (est.)'} ${hm(Ld.start)} – ${hm(Ld.end)} · sun ${hm(Ld.sr)} / ${hm(Ld.ss)}</div>
+        <div class="small">First light ${hm(Ld.sr - FIRST_LIGHT)}</div>
       </div>
       <div style="text-align:right"><b>${Math.round(D.temperature_2m_max[i])}°</b><div class="small">${Math.round(D.temperature_2m_min[i])}°</div></div>
     </div>`;
@@ -334,6 +433,7 @@ function render() {
   if (a) {
     $('back').addEventListener('click', () => { location.hash = ''; });
     $('editbtn').addEventListener('click', () => openEdit(a));
+    $('dupbtn').addEventListener('click', () => openEdit(a, true));
   }
 }
 
@@ -345,10 +445,11 @@ $('cancel').addEventListener('click', () => dlg.close());
 $('refresh').addEventListener('click', () => refresh(true));
 
 function stateLight(st) { return STATE_LIGHT[st] || [30, 30]; }
+const newId = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
 function addArea(name, lat, lon, st) {
   const [before, after] = stateLight(st);
-  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
-  const a = { id, name, lat: +(+lat).toFixed(4), lon: +(+lon).toFixed(4), st: st || '', zone: '', before, after };
+  const id = newId(name);
+  const a = { id, name, place: st ? name : '', lat: +(+lat).toFixed(4), lon: +(+lon).toFixed(4), st: st || '', zone: '', before, after };
   areas.push(a); save(KEY, areas); dlg.close();
   location.hash = id; refresh();
 }
@@ -395,21 +496,49 @@ $('here').addEventListener('click', () => {
   }, () => showMsg('Could not get your location. Allow location for this site in Settings.'), { enableHighAccuracy: true, timeout: 15000 });
 });
 
-// ---- edit area ----
-let editing = null;
+// ---- edit or duplicate area ----
+let editing = null, copying = false;
 $('ezone').innerHTML = '<option value="">None (estimate)</option>' + Object.entries(ZONES).map(([k, z]) => `<option value="${k}">${z.name}</option>`).join('');
-function openEdit(a) {
-  editing = a; $('ename').value = a.name; $('ezone').value = a.zone || ''; $('ebefore').value = a.before ?? 30; $('eafter').value = a.after ?? 30;
-  $('del').textContent = 'Delete area'; $('edit').showModal();
+$('edirs').innerHTML = PTS.map(p => `<button type="button" data-d="${p}" aria-pressed="false">${p}</button>`).join('');
+const dirBtns = [...$('edirs').children];
+$('edirs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+});
+const editMsg = t => { $('editmsg').textContent = t; $('editmsg').classList.toggle('on', !!t); if (t) $('editmsg').scrollIntoView({ block: 'nearest' }); };
+const numOrNull = id => $(id).value.trim() === '' ? null : Math.round(+$(id).value);
+// copy = true fills the form from area a, but Save makes a new area and leaves a alone
+function openEdit(a, copy = false) {
+  const f = favOf(a);
+  editing = a; copying = copy; editMsg('');
+  $('etitle').textContent = copy ? `New stand at ${a.place || a.name}` : 'Edit area';
+  $('ename').value = copy ? '' : a.name; $('ename').placeholder = copy ? 'Name of the blind or stand' : '';
+  $('ezone').value = a.zone || ''; $('ebefore').value = a.before ?? 30; $('eafter').value = a.after ?? 30;
+  dirBtns.forEach(b => b.setAttribute('aria-pressed', f.dirs.includes(b.dataset.d)));
+  $('ewind').value = f.maxWind ?? ''; $('etmin').value = f.tMin ?? ''; $('etmax').value = f.tMax ?? '';
+  $('del').textContent = 'Delete area'; $('del').hidden = copy;
+  $('edit').showModal(); $('edit').scrollTop = 0;
 }
 $('ecancel').addEventListener('click', () => $('edit').close());
 $('editform').addEventListener('submit', e => {
   e.preventDefault();
-  editing.name = $('ename').value.trim() || editing.name;
-  editing.zone = $('ezone').value;
-  editing.before = Math.max(0, Math.min(90, +$('ebefore').value || 0));
-  editing.after = Math.max(0, Math.min(90, +$('eafter').value || 0));
-  save(KEY, areas); $('edit').close(); render();
+  const name = $('ename').value.trim();
+  const fav = { dirs: dirBtns.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.d), maxWind: numOrNull('ewind'), tMin: numOrNull('etmin'), tMax: numOrNull('etmax') };
+  if (copying && !name) { editMsg('Give this stand a name.'); $('ename').focus(); return; }
+  if (fav.tMin != null && fav.tMax != null && fav.tMin > fav.tMax) return editMsg('The lowest temp is above the highest temp.');
+  let a = editing;
+  if (copying) {
+    a = { ...editing, id: newId(name), place: editing.place || editing.name };
+    delete a._err;
+    areas.splice(areas.indexOf(editing) + 1, 0, a);
+    if (wx[editing.id]) { wx[a.id] = wx[editing.id]; save(CACHE, wx); }   // same spot, same forecast
+  }
+  a.name = name || a.name;
+  a.fav = fav;
+  a.zone = $('ezone').value;
+  a.before = Math.max(0, Math.min(90, +$('ebefore').value || 0));
+  a.after = Math.max(0, Math.min(90, +$('eafter').value || 0));
+  save(KEY, areas); $('edit').close();
+  if (copying) { location.hash = a.id; refresh(); } else render();
 });
 $('del').addEventListener('click', () => {
   const b = $('del');

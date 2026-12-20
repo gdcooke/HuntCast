@@ -106,6 +106,9 @@ details{margin-top:14px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 details ol{padding-left:22px;margin:4px 0 0;font-size:15px}
 details li{margin-bottom:8px}
+a.btnlink{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--org);color:#1a1a1a;font-weight:600;text-decoration:none;margin:6px 0 2px}
+details details{margin-top:6px}
+details details summary{font-weight:500;color:var(--dim)}
 footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 @media(prefers-reduced-motion:no-preference){.card{transition:transform .1s}.card:active{transform:scale(.99)}}
 </style>
@@ -196,25 +199,33 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
       <ol>
         <li>Settings › Notifications › Announce Notifications: turn it on, then turn on <b>Reminders</b> in the list.</li>
         <li>In Reminders, tap <b>Add List</b> and name it <b>HuntCast</b>.</li>
-        <li>In Shortcuts, tap <b>+</b> and name the shortcut exactly <b>HuntCast Times</b>. In its <b>Details</b>, turn on <b>Show in Share Sheet</b>.</li>
-        <li>Add <b>Find Reminders</b>. Tap <b>Add Filter</b> and set it to <b>List is HuntCast</b>.</li>
-        <li>Add <b>Remove Reminders</b>, using <b>Reminders</b> from step 4. This clears the last set of times.</li>
-        <li>Add <b>Split Text</b>: split <b>Shortcut Input</b> by <b>New Lines</b>.</li>
-        <li>Add <b>Repeat with Each</b>, using that Split Text. Steps 8 to 12 go inside the repeat.</li>
-        <li>Add <b>Split Text</b>: split <b>Repeat Item</b> by <b>Custom</b>, and type a <b>|</b> (the straight line on the symbols keyboard).</li>
-        <li>Add <b>Get Item from List</b>: <b>First Item</b> from the Split Text in step 8.</li>
-        <li>Add <b>Get Dates from Input</b>, using the item from step 9.</li>
-        <li>Add <b>Get Item from List</b>: <b>Last Item</b> from the Split Text in step 8.</li>
-        <li>Add <b>Add New Reminder</b>. Title: the item from step 11. List: <b>HuntCast</b>. Turn on the alert at <b>Dates</b> from step 10.</li>
+        <li>Get the Shortcut, then tap <b>Add Shortcut</b>. Keep its name exactly <b>HuntCast Times</b>.
+          <a class="btnlink" href="https://www.icloud.com/shortcuts/167b71a88e214e1cab2878094642f746" target="_blank" rel="noopener">Add the Shortcut</a></li>
+        <li>In Shortcuts, tap the <b>…</b> on <b>HuntCast Times</b>. Check <b>List is HuntCast</b> under Find Reminders and <b>List: HuntCast</b> under Add New Reminder. If either one is blank, tap it and pick your HuntCast list.</li>
       </ol>
       <p class="small">The first time, the iPhone asks to let HuntCast open Shortcuts and to let the shortcut use Reminders. Allow both.</p>
+      <details>
+        <summary>Or build the Shortcut by hand</summary>
+      <ol>
+        <li>In Shortcuts, tap <b>+</b> and name the shortcut exactly <b>HuntCast Times</b>. In its <b>Details</b>, turn on <b>Show in Share Sheet</b>.</li>
+        <li>Add <b>Find Reminders</b>. Tap <b>Add Filter</b> and set it to <b>List is HuntCast</b>.</li>
+        <li>Add <b>Remove Reminders</b>, using <b>Reminders</b> from step 2. This clears the last set of times.</li>
+        <li>Add <b>Split Text</b>: split <b>Shortcut Input</b> by <b>New Lines</b>.</li>
+        <li>Add <b>Repeat with Each</b>, using that Split Text. Steps 6 to 10 go inside the repeat.</li>
+        <li>Add <b>Split Text</b>: split <b>Repeat Item</b> by <b>Custom</b>, and type a <b>|</b> (the straight line on the symbols keyboard).</li>
+        <li>Add <b>Get Item from List</b>: <b>First Item</b> from the Split Text in step 6.</li>
+        <li>Add <b>Get Dates from Input</b>, using the item from step 7.</li>
+        <li>Add <b>Get Item from List</b>: <b>Last Item</b> from the Split Text in step 6.</li>
+        <li>Add <b>Add New Reminder</b>. Title: the item from step 9. List: <b>HuntCast</b>. Turn on the alert at <b>Dates</b> from step 8.</li>
+      </ol>
+      </details>
     </details>
   </form>
 </dialog>
 
 <script>
 {
-const VERSION = 4, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
+const VERSION = 5, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
 const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v2';
 const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
 const SEED = [

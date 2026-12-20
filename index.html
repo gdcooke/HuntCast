@@ -102,7 +102,7 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
   <button id="add" class="pri">+ Area</button>
 </header>
 <main id="app"><p class="empty">Loading forecasts…</p></main>
-<footer class="small" id="foot">Forecast data: Open-Meteo. Legal light uses the 2026-27 Michigan DNR deer table and Montana FWP Zone 4 table for areas with a zone set; anything marked estimate is calculated. Some seasons differ: Montana migratory bird hunting ends at sunset. Always confirm with the current DNR / FWP regulations.</footer>
+<footer class="small" id="foot">Forecast data: Open-Meteo. Legal light uses the 2026-27 Michigan DNR deer table and Montana FWP Zone 4 table for areas with a zone set; anything marked estimate is calculated. Some seasons differ: Montana migratory bird hunting ends at sunset. Always confirm with the current DNR / FWP regulations.<br><span id="ver" role="status"></span></footer>
 
 <dialog id="dlg">
   <form id="addform" method="dialog">
@@ -155,6 +155,7 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 
 <script>
 {
+const VERSION = 1, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
 const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v2';
 const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
 const SEED = [
@@ -447,7 +448,25 @@ const dlg = $('dlg');
 const showMsg = t => { $('addmsg').textContent = t; $('addmsg').classList.toggle('on', !!t); };
 $('add').addEventListener('click', () => { $('q').value = ''; $('results').innerHTML = ''; showMsg(''); dlg.showModal(); $('q').focus(); });
 $('cancel').addEventListener('click', () => dlg.close());
-$('refresh').addEventListener('click', () => refresh(true));
+$('refresh').addEventListener('click', () => { refresh(true); checkUpdate(); });
+
+// ---- app version ----
+// Refresh also looks for a newer published copy of this page and switches to it. Saved areas are not touched.
+const showVer = note => { $('ver').textContent = `HuntCast version ${VERSION} · ${VERSION_DATE}${note ? ' · ' + note : ''}`; };
+showVer();
+async function checkUpdate() {
+  showVer('checking for updates…');
+  try {
+    const r = await fetch('./?t=' + Date.now(), { cache: 'no-store' });
+    const m = r.ok && (await r.text()).match(/const VERSION = (\d+)/);
+    if (!m) throw new Error('no version');
+    if (+m[1] <= VERSION) return showVer('up to date');
+    // replace the phone's saved copy too, so the home-screen icon opens the new version next time
+    await Promise.all(['./', './index.html'].map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
+    if (document.querySelector('dialog[open]')) return showVer(`version ${m[1]} is ready, tap Refresh to load it`);
+    location.replace('./?v=' + m[1] + location.hash);
+  } catch { showVer('could not check for updates'); }
+}
 
 function stateLight(st) { return STATE_LIGHT[st] || [30, 30]; }
 const newId = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);

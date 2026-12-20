@@ -501,7 +501,7 @@ $('here').addEventListener('click', () => {
 // ---- edit or duplicate area ----
 let editing = null, copying = false;
 $('ezone').innerHTML = '<option value="">None (estimate)</option>' + Object.entries(ZONES).map(([k, z]) => `<option value="${k}">${z.name}</option>`).join('');
-// compass picker: letters around the rim, arrow points at the latest direction tapped
+// compass picker: letters around the rim, arrow blows away from the latest direction tapped (from E points W)
 $('edirs').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="none" stroke="#3a4737"/><g id="earrow"><line x1="50" y1="84" x2="50" y2="24" stroke="#ff6a13" stroke-width="5" stroke-linecap="round"/><path d="M50 6 L62 32 L50 26 L38 32 Z" fill="#ff6a13"/></g><circle cx="50" cy="50" r="5" fill="#f1ede4"/></svg>` +
   PTS.map((p, i) => {
     const r = i * Math.PI / 8;
@@ -513,7 +513,7 @@ function showDirs() {
   dirBtns.forEach(b => b.setAttribute('aria-pressed', picked.includes(b.dataset.d)));
   const last = picked[picked.length - 1];
   $('earrow').style.display = last ? '' : 'none';
-  if (last) $('earrow').setAttribute('transform', `rotate(${PTS.indexOf(last) * 22.5} 50 50)`);
+  if (last) $('earrow').setAttribute('transform', `rotate(${PTS.indexOf(last) * 22.5 + 180} 50 50)`);
 }
 $('edirs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;

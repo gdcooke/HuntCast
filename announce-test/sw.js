@@ -1,5 +1,5 @@
 // Offline copy of the voice test only. Its scope is this folder, so the main app is not affected.
-const CACHE = 'hc-voice-test-1';
+const CACHE = 'hc-voice-test-2';
 const FILES = ['./index.html', './manifest.json', './voice.pcm', './voice.json'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

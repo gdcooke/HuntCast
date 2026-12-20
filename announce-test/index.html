@@ -33,12 +33,13 @@ label{display:block;font-size:15px;color:var(--dim);margin-bottom:4px}
 <body>
 <main>
 <h1>Hunt<b>Cast</b> Voice Test</h1>
+<p class="dim">Test version 2</p>
 <p class="dim" id="offline">Saving for offline use…</p>
 <div id="status" class="off" role="status"><b>Stopped</b><span>Put your earbuds in, then play the sound check.</span></div>
 <label for="every">Say the time every</label>
 <select id="every"><option value="1">1 minute</option><option value="2" selected>2 minutes</option><option value="5">5 minutes</option><option value="30">Half hour</option><option value="60">Hour</option></select>
 <label for="block">Method</label>
-<select id="block"><option value="5" selected>A: short tracks, back to back</option><option value="60">B: one long track (stops after 1 hour)</option></select>
+<select id="block"><option value="A" selected>A: HuntCast holds the sound</option><option value="C">C: share the sound with a book</option><option value="D">D: lower the book while speaking</option></select>
 <button id="check" disabled>1. Play sound check</button>
 <button id="start" class="pri" disabled>2. I heard it in my earbuds. Start</button>
 <button id="stop" disabled>Stop</button>
@@ -49,7 +50,7 @@ label{display:block;font-size:15px;color:var(--dim);margin-bottom:4px}
 </main>
 <audio id="au" preload="auto"></audio>
 <script>
-const $ = id => document.getElementById(id), au = $('au'), RATE = 16000;
+const $ = id => document.getElementById(id), au = $('au'), RATE = 16000, TRACK_MIN = 15;
 const sleepy = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 let pcm, idx, running = false, block = null, url = null, lastBeat = 0, starting = false;
 
@@ -61,8 +62,11 @@ function log(t) {
   $('log').textContent = lines.join('\n');
 }
 $('log').textContent = lines.join('\n');
+const START = '2. I heard it in my earbuds. Start'; let resuming = false;
+const saveSet = () => { try { localStorage.setItem('hcvt.set', JSON.stringify([$('every').value, $('block').value])); } catch {} };
 const beatSave = v => { try { v ? localStorage.setItem('hcvt.beat', v) : localStorage.removeItem('hcvt.beat'); } catch {} };
-try { const b = +localStorage.getItem('hcvt.beat'); if (b) { log('Page was closed by the iPhone or by you. Last running at ' + sleepy(b)); beatSave(0); } } catch {}
+try { const b = +localStorage.getItem('hcvt.beat'); if (b) { log('Page was closed by the iPhone or by you. Last running at ' + sleepy(b)); beatSave(0); resuming = true;
+  const [ev, me] = JSON.parse(localStorage.getItem('hcvt.set')) || []; if (ev) $('every').value = ev; if (me) $('block').value = me; } } catch {}
 
 function show(on, head, sub) {
   $('status').className = on ? 'on' : 'off';
@@ -93,7 +97,7 @@ function timeKeys(ms) { const d = new Date(ms), h = d.getHours(); return ['h' + 
 function buildBlock(from) {
   const step = +$('every').value, parts = [], cues = [];
   // Tracks end half past a minute, so the join never lands on an announcement
-  const end = new Date(from + $('block').value * 60000); end.setSeconds(30, 0);
+  const end = new Date(from + TRACK_MIN * 60000); end.setSeconds(30, 0);
   const len = Math.round((end - from) / 1000 * RATE);
   const d = new Date(from); d.setSeconds(0, 0);
   let t = d.getTime(), pos = 0;
@@ -135,11 +139,10 @@ au.addEventListener('timeupdate', () => {
     const n = block.cues.find(q => !q.done); if (n) show(true, 'Running', 'Next: ' + sleepy(n.t));
   }
   // If the track has slipped away from the clock, rebuild it rather than say a wrong time
-  if (Math.abs((now - block.from) / 1000 - au.currentTime) > 3) playBlock('Re-set to the clock');
+  if (Math.abs((now - block.from) / 1000 - au.currentTime) > 3) catchUp('Re-set to the clock');
 });
 au.addEventListener('ended', () => {
   if (!running) return;
-  if (+$('block').value >= 60) return halt('Long track finished');
   playBlock('Next track started');
 });
 au.addEventListener('pause', () => {
@@ -147,25 +150,38 @@ au.addEventListener('pause', () => {
   lastBeat = 0; log('Sound paused by the iPhone (earbud out, call or another app)');
   show(false, 'Paused', 'Nothing will be spoken. Put the earbuds back in, or press play on the lock screen.');
 });
-// Resuming an old track would say a stale time, so always start from the clock again
-function resume() { if (running && block && !starting) playBlock('Sound resumed'); }
-au.addEventListener('play', () => { if (running && block && !starting && Math.abs((Date.now() - block.from) / 1000 - au.currentTime) > 1) resume(); });
-if ('mediaSession' in navigator) {
-  if (window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Time announcements', artist: 'HuntCast' });
-  const act = (n, f) => { try { navigator.mediaSession.setActionHandler(n, f); } catch {} };
-  act('play', resume); act('pause', () => au.pause());
+// After a pause the iPhone restarts this same track by itself (there is no 'play' handler of ours,
+// because a frozen page can't answer one). Jump to where the clock says the track should be.
+function catchUp(why) {
+  const at = (Date.now() - block.from) / 1000;
+  if (at > block.secs - 2) return playBlock(why + ', new track');
+  let missed = 0;
+  for (const c of block.cues) if (!c.done && c.s < at) { c.done = true; missed++; }
+  au.currentTime = at;
+  log(why + (missed ? ', missed ' + missed : ''));
+  const n = block.cues.find(q => !q.done);
+  show(true, 'Running', n ? 'Next: ' + sleepy(n.t) : '');
+}
+au.addEventListener('play', () => { if (running && block && !starting && Math.abs((Date.now() - block.from) / 1000 - au.currentTime) > 1) catchUp('Sound resumed'); });
+if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Time announcements', artist: 'HuntCast' });
+// Methods C and D ask the iPhone to share the sound with other apps
+function setSharing() {
+  const type = { A: 'auto', C: 'ambient', D: 'transient' }[$('block').value];
+  if (!navigator.audioSession) { if (type !== 'auto') log('This phone has no sound sharing setting'); return; }
+  try { navigator.audioSession.type = type; log('Sound mode: ' + navigator.audioSession.type); } catch (e) { log('Sound mode refused: ' + e.name); }
 }
 document.addEventListener('visibilitychange', () => { if (running) log(document.hidden ? 'Screen locked or app left' : 'Back on screen'); });
 
 // ---- buttons
 $('check').onclick = async () => {
   if (running) halt('Stopped for a sound check');
+  setSharing();
   const v = say(['test']), parts = [quietSec.slice(0, 4000), v, quietSec.slice(0, 4000)];
   load(wav(parts, v.length + 8000));
   try { await au.play(); $('start').disabled = false; log('Sound check played'); show(false, 'Did you hear it?', 'Only start if it came from your earbuds, not the phone.'); }
   catch (e) { log('Sound check failed: ' + e.name); show(false, 'No sound', 'The iPhone would not play it: ' + e.name); }
 };
-$('start').onclick = () => { running = true; lastBeat = 0; $('start').disabled = true; playBlock('Started, every ' + $('every').selectedOptions[0].text + ', method ' + $('block').selectedOptions[0].text[0]); };
+$('start').onclick = () => { if (resuming) setSharing(); resuming = false; $('start').textContent = START; saveSet(); running = true; lastBeat = 0; $('start').disabled = true; playBlock('Started, every ' + $('every').selectedOptions[0].text + ', method ' + $('block').value); };
 $('stop').onclick = () => halt('Stopped by you');
 $('clear').onclick = () => { lines = []; try { localStorage.removeItem('hcvt.log'); } catch {} $('log').textContent = ''; };
 $('every').onchange = $('block').onchange = () => { if (running) halt('Settings changed'); };
@@ -175,6 +191,7 @@ $('every').onchange = $('block').onchange = () => { if (running) halt('Settings 
     const [a, b] = await Promise.all([fetch('voice.pcm'), fetch('voice.json')]);
     if (!a.ok || !b.ok) throw Error();
     pcm = new Int16Array(await a.arrayBuffer()); idx = await b.json(); $('check').disabled = false;
+    if (resuming) { $('start').textContent = 'My earbuds are in. Resume'; $('start').disabled = false; show(false, 'Announcements stopped', 'Put your earbuds in, then tap Resume.'); }
   } catch { show(false, 'Voice did not load', 'Open this page once with a signal.'); }
   try { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; $('offline').textContent = 'Saved on this phone. Works with no signal.'; }
   catch { $('offline').textContent = 'Not saved for offline use. It needs a signal to open.'; }

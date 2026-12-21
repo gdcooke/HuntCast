@@ -29,6 +29,7 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 header{display:flex;align-items:center;gap:12px;padding:14px 16px 10px}
 header h1{font-size:34px;letter-spacing:.5px}
 header h1 b{color:var(--org)}
+header h1 small{font:600 15px/1 Barlow,system-ui,sans-serif;color:var(--dim);letter-spacing:0;margin-left:6px}
 header .sp{flex:1}
 main{max-width:760px;margin:0 auto;padding:0 16px 40px}
 .small{font-size:13px;color:var(--dim)}
@@ -126,7 +127,7 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 </head>
 <body>
 <header>
-  <h1>Hunt<b>Cast</b></h1>
+  <h1>Hunt<b>Cast</b><small id="vnum"></small></h1>
   <span class="sp"></span>
   <button id="refresh" aria-label="Refresh forecasts">Refresh</button>
   <button id="add" class="pri">+ Area</button>
@@ -252,7 +253,7 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 
 <script>
 {
-const VERSION = 7, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
+const VERSION = 8, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
 const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v2';
 const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
 const SEED = [
@@ -729,7 +730,8 @@ $('refresh').addEventListener('click', () => { refresh(true); checkUpdate(); });
 
 // ---- app version ----
 // Refresh also looks for a newer published copy of this page and switches to it. Saved areas are not touched.
-const showVer = note => { $('ver').textContent = `HuntCast version ${VERSION} · ${VERSION_DATE}${note ? ' · ' + note : ''}`; };
+$('vnum').textContent = 'v' + VERSION;
+const showVer = note => { $('ver').textContent = `Updated ${VERSION_DATE}${note ? ' · ' + note : ''}`; };
 showVer();
 async function checkUpdate() {
   showVer('checking for updates…');

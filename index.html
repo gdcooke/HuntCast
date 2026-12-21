@@ -98,6 +98,7 @@ dialog h3{margin:20px 0 4px}
 .mover button:disabled{opacity:.3;cursor:default}
 .empty{padding:30px 0;text-align:center;color:var(--dim)}
 #annbtn{width:100%;margin:0 0 6px}
+#aclear{width:100%;margin-top:8px}
 dialog label.tick{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-size:16px;color:var(--ink)}
 dialog label.tick input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--org);flex:none}
 .prev{background:#141a13;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px}
@@ -204,6 +205,8 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
       <button type="button" id="acancel">Close</button>
       <button type="submit" class="pri" id="asend">Set spoken times</button>
     </div>
+    <div class="prev" id="asent" role="status" hidden></div>
+    <button type="button" id="aclear" hidden>Cancel all spoken times</button>
     <details>
       <summary>One-time setup on each iPhone</summary>
       <button type="button" class="pri" id="gopen">Step-by-step guide with pictures</button>
@@ -249,7 +252,7 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 
 <script>
 {
-const VERSION = 6, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
+const VERSION = 7, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
 const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v2';
 const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
 const SEED = [
@@ -609,6 +612,19 @@ function annShow() {
     ? `<b>${list.length} spoken time${list.length > 1 ? 's' : ''}</b>, replacing any set before:<ul>${list.map(o => `<li>${esc(o.say)}</li>`).join('')}</ul>${away}`
     : '<b>Nothing to set.</b> Pick something to say, or a later day.';
   $('asend').disabled = !list.length;
+  sentShow();
+}
+// HuntCast can't read Reminders, so it shows what it last sent: the times still to come, or a recent cancel.
+// Cancel all runs the Shortcut with no times: it clears the HuntCast list and adds nothing (tested on the iPhone, Dec 20, 2026).
+const SENT_KEY = 'huntcast.sent.v1';
+function sentShow() {
+  const s = load(SENT_KEY, null), now = Date.now();
+  const waiting = s && !s.cancelled && s.lastAt > now, cancelled = s && s.cancelled && now - s.at < 864e5;
+  $('asent').innerHTML = waiting
+    ? `<b>Last sent:</b> ${esc(s.area)}, ${esc(s.day)}: ${s.n} time${s.n > 1 ? 's' : ''}, the last at ${esc(s.lastHm)}. Setting new times replaces these, for every area.`
+    : cancelled ? `<b>Last sent:</b> Cancel all, at ${new Date(s.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. No spoken times are set.` : '';
+  $('asent').hidden = !(waiting || cancelled);
+  $('aclear').hidden = !waiting;
 }
 function openAnn(a) {
   const w = wx[a.id]?.d; if (!w) return;
@@ -623,6 +639,7 @@ function openAnn(a) {
   $('aclock').value = annPrefs.clock; $('afrom').value = annPrefs.from; $('ato').value = annPrefs.to;
   $('anntitle').textContent = `Spoken times: ${a.name}`;
   $('annmsg').classList.remove('on');
+  $('aclear').textContent = 'Cancel all spoken times';
   annShow();
   $('ann').showModal(); $('ann').scrollTop = 0;
 }
@@ -635,9 +652,23 @@ $('annform').addEventListener('submit', e => {
   const list = annTimes(a, w, +$('aday').value, annPrefs);
   if (!list.length) return;
   const text = list.map(o => phoneLine(o.at) + '|' + o.say).join('\n');
-  $('annmsg').textContent = 'Opening Shortcuts. If nothing happens, check the one-time setup below.';
+  const last = list[list.length - 1];
+  save(SENT_KEY, { area: a.name, day: dayName(w.daily.time[+$('aday').value]), n: list.length, lastAt: last.at, lastHm: hm(last.m) });
+  sentShow();
+  runShortcut(text, 'Opening Shortcuts. If nothing happens, check the one-time setup below.');
+});
+function runShortcut(text, msg) {
+  $('annmsg').textContent = msg;
   $('annmsg').classList.add('on');
   location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT) + '&input=text&text=' + encodeURIComponent(text);
+}
+$('aclear').addEventListener('click', () => {
+  const b = $('aclear');
+  if (b.textContent !== 'Tap again to cancel all') { b.textContent = 'Tap again to cancel all'; return; }
+  b.textContent = 'Cancel all spoken times';
+  save(SENT_KEY, { cancelled: true, at: Date.now() });
+  sentShow();
+  runShortcut('', 'Opening Shortcuts. When it asks to delete the times in your HuntCast list, tap Delete. Your other reminders are left alone.');
 });
 
 // ---- step-by-step setup guide ----
@@ -662,7 +693,8 @@ const GUIDE = [
     <li>When the iPhone asks to open Shortcuts, tap <b>Open</b>.</li><li>The first time, the Shortcut asks to use your reminders. Tap <b>Allow</b> (or <b>Always Allow</b>).</li>
     <li>It then asks to delete the old times in your HuntCast list. Allow it: that clears the last set before the new times go in, and it never touches your other lists.</li></ol>`],
   ['All set', ['6.jpg'], `<p>Open <b>Reminders</b> › <b>HuntCast</b>: your times are there. With AirPods in, Siri reads each one when it is due, even with the phone locked and an audiobook playing. With AirPods out, the phone only buzzes.</p>
-    <p>From now on, just tap <b>Set spoken times</b> in HuntCast.</p>`],
+    <p>From now on, just tap <b>Set spoken times</b> in HuntCast.</p>
+    <p>Hunt called off? Tap <b>Cancel all spoken times</b>, then tap it again to confirm. It clears every time still waiting, for all areas. When the iPhone asks to delete them, tap <b>Delete</b>.</p>`],
 ];
 const GUIDE_KEY = 'huntcast.guide.v2';
 let gStep = Math.min(+load(GUIDE_KEY, 0) || 0, GUIDE.length - 1);

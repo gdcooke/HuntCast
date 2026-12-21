@@ -109,6 +109,16 @@ details li{margin-bottom:8px}
 a.btnlink{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--org);color:#1a1a1a;font-weight:600;text-decoration:none;margin:6px 0 2px}
 details details{margin-top:6px}
 details details summary{font-weight:500;color:var(--dim)}
+#gopen{width:100%;margin:8px 0 4px}
+#guide .gpart{font-size:14px;color:var(--org);font-weight:600;margin:0}
+#guide h2{margin:2px 0 8px}
+#gtext{margin:0 0 4px}
+#gtext p{margin:0 0 8px}
+#guide figure{margin:10px 0 0;text-align:center}
+#guide img{max-width:100%;max-height:60vh;border-radius:12px;border:1px solid var(--line);display:block;margin:0 auto 10px}
+#gtext ol{padding-left:22px;margin:0 0 8px}
+#gtext li{margin-bottom:6px}
+#guide .btns{justify-content:space-between;position:sticky;bottom:-18px;margin:14px -18px -18px;padding:10px 18px 18px;background:var(--panel);border-top:1px solid var(--line)}
 footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
 @media(prefers-reduced-motion:no-preference){.card{transition:transform .1s}.card:active{transform:scale(.99)}}
 </style>
@@ -196,12 +206,14 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
     </div>
     <details>
       <summary>One-time setup on each iPhone</summary>
+      <button type="button" class="pri" id="gopen">Step-by-step guide with pictures</button>
+      <p class="small" style="margin:0 0 6px">Six steps with pictures. Takes about 5 minutes. Or follow the short version:</p>
       <ol>
         <li>Settings › Notifications › Announce Notifications: turn it on, then turn on <b>Reminders</b> in the list.</li>
         <li>In Reminders, tap <b>Add List</b> and name it <b>HuntCast</b>.</li>
         <li>Get the Shortcut, then tap <b>Add Shortcut</b>. Keep its name exactly <b>HuntCast Times</b>.
           <a class="btnlink" href="https://www.icloud.com/shortcuts/167b71a88e214e1cab2878094642f746" target="_blank" rel="noopener">Add the Shortcut</a></li>
-        <li>In Shortcuts, tap the <b>…</b> on <b>HuntCast Times</b>. Check <b>List is HuntCast</b> under Find Reminders and <b>List: HuntCast</b> under Add New Reminder. If either one is blank, tap it and pick your HuntCast list.</li>
+        <li>In Shortcuts, tap the <b>…</b> on <b>HuntCast Times</b>. Under Find Reminders, tap the list after <b>List is</b>, and in the Add block, tap the list after <b>to</b>. Pick your HuntCast list in both.</li>
       </ol>
       <p class="small">The first time, the iPhone asks to let HuntCast open Shortcuts and to let the shortcut use Reminders. Allow both.</p>
       <details>
@@ -223,9 +235,21 @@ footer{max-width:760px;margin:0 auto;padding:0 16px 30px}
   </form>
 </dialog>
 
+<dialog id="guide" aria-labelledby="gtitle">
+  <p class="gpart" id="gpart"></p>
+  <h2 id="gtitle"></h2>
+  <div id="gtext" role="status"></div>
+  <figure id="gfig"></figure>
+  <div class="btns">
+    <button type="button" id="gback">Back</button>
+    <button type="button" id="gclose">Close</button>
+    <button type="button" class="pri" id="gnext">Next</button>
+  </div>
+</dialog>
+
 <script>
 {
-const VERSION = 5, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
+const VERSION = 6, VERSION_DATE = 'Dec 20, 2026';   // add 1 and update the date every time the app is published
 const KEY = 'huntcast.areas.v1', CACHE = 'huntcast.wx.v2';
 const STATE_LIGHT = { MI:[30,30], MT:[30,30] };   // minutes before sunrise, after sunset
 const SEED = [
@@ -615,6 +639,54 @@ $('annform').addEventListener('submit', e => {
   $('annmsg').classList.add('on');
   location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT) + '&input=text&text=' + encodeURIComponent(text);
 });
+
+// ---- step-by-step setup guide ----
+// Six steps for a buddy setting up alone, with marked-up iPhone screenshots from setup/.
+// A picture that fails to load is dropped, so the step still shows its words.
+const SHORTCUT_URL = 'https://www.icloud.com/shortcuts/167b71a88e214e1cab2878094642f746';
+const GUIDE = [
+  ['Make your HuntCast list', ['1.jpg'], `<p>You will leave HuntCast for most steps. To come back, swipe up from the bottom of the screen and pick HuntCast. This guide stays on your step.</p>
+    <ol><li>Open the <b>Reminders</b> app.</li><li>Tap <b>Add List</b> at the bottom right.</li><li>Type <b>HuntCast</b> as the name.</li><li>Tap the blue <b>✓</b> at the top right.</li></ol>
+    <p>Keep this list to yourself. It is wiped and refilled each time you set spoken times, so a shared list would wipe a buddy's times too.</p>`],
+  ['Add the Shortcut', ['2.jpg'], `<ol><li>Tap this button:<a class="btnlink" href="${SHORTCUT_URL}" target="_blank" rel="noopener">Add the Shortcut</a></li><li>A HuntCast Times page opens. Tap <b>Add Shortcut</b> at the bottom.</li></ol>
+    <p>Don't rename it: HuntCast looks for the name <b>HuntCast Times</b> exactly.</p>`],
+  ['Point it at your list', ['3a.jpg', '3b.jpg'], `<p>The Shortcut still names the list it was shared from (it may say <b>Hunt cast</b>, or be blank). Point it at yours in two places:</p>
+    <ol><li>Open the <b>Shortcuts</b> app and tap the <b>…</b> on the <b>HuntCast Times</b> tile. If a summary page opens instead, tap <b>Edit</b>.</li>
+    <li>Near the top, in <b>Find Reminders</b>, tap the list name after <b>List is</b> and pick <b>HuntCast</b>.</li>
+    <li>Scroll down. In the <b>Add</b> block, tap the list name after <b>to</b> and pick <b>HuntCast</b>.</li>
+    <li>Tap <b>Done</b> or the <b>✓</b> at the top right.</li></ol>`],
+  ['Let Siri read them out', ['4.jpg'], `<ol><li>Open <b>Settings</b>, tap <b>Notifications</b>, then <b>Announce Notifications</b>.</li>
+    <li>Turn on <b>Announce Notifications</b> and <b>Headphones</b>, so both switches are green.</li>
+    <li>Scroll down the app list to <b>Reminders</b>, tap it and turn it on. If it offers a choice, pick <b>All Notifications</b>.</li></ol>`],
+  ['Set your first times', [], `<ol><li>Come back to HuntCast and tap <b>Close</b> on this guide.</li><li>Pick your times and tap <b>Set spoken times</b>.</li>
+    <li>When the iPhone asks to open Shortcuts, tap <b>Open</b>.</li><li>The first time, the Shortcut asks to use your reminders. Tap <b>Allow</b> (or <b>Always Allow</b>).</li>
+    <li>It then asks to delete the old times in your HuntCast list. Allow it: that clears the last set before the new times go in, and it never touches your other lists.</li></ol>`],
+  ['All set', ['6.jpg'], `<p>Open <b>Reminders</b> › <b>HuntCast</b>: your times are there. With AirPods in, Siri reads each one when it is due, even with the phone locked and an audiobook playing. With AirPods out, the phone only buzzes.</p>
+    <p>From now on, just tap <b>Set spoken times</b> in HuntCast.</p>`],
+];
+const GUIDE_KEY = 'huntcast.guide.v2';
+let gStep = Math.min(+load(GUIDE_KEY, 0) || 0, GUIDE.length - 1);
+function guideShow() {
+  const [title, pics, html] = GUIDE[gStep];
+  $('gpart').textContent = `Step ${gStep + 1} of ${GUIDE.length}`;
+  $('gtitle').textContent = title;
+  $('gtext').innerHTML = html;
+  $('gfig').replaceChildren(...pics.map((f, i) => {
+    const im = new Image();
+    im.alt = `iPhone screen for step ${gStep + 1}${pics.length > 1 ? `, picture ${i + 1}` : ''}: the part to tap is circled in orange`;
+    im.onerror = () => im.remove();
+    im.src = 'setup/' + f;
+    return im;
+  }));
+  save(GUIDE_KEY, gStep);
+  $('gback').disabled = !gStep;
+  $('gnext').textContent = gStep === GUIDE.length - 1 ? 'Done' : 'Next';
+  $('guide').scrollTop = 0;
+}
+$('gopen').addEventListener('click', () => { guideShow(); $('guide').showModal(); });
+$('gback').addEventListener('click', () => { if (gStep) { gStep--; guideShow(); } });
+$('gnext').addEventListener('click', () => { if (gStep < GUIDE.length - 1) { gStep++; guideShow(); } else { gStep = 0; save(GUIDE_KEY, 0); $('guide').close(); } });
+$('gclose').addEventListener('click', () => $('guide').close());
 
 // ---- add area ----
 const dlg = $('dlg');
